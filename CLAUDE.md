@@ -153,7 +153,7 @@ Kullanıcı çıktı videosunun altındaki zaman çizelgesinden mesaja satır ek
     - Betik kişisel bir terim bulup durursa (`scripts/private-terms.txt`, git dışında) o yeri genelleştir (kişi adı, kişisel süre, özel video adı yerine genel ifade), terimi listeden çıkarma. Kişi adlarını ve özel ayrıntıları docs/ ve kod yorumlarına baştan yazma.
 - **Kontroller:** `uv run pytest` ve `uv run ruff check .` temiz kalmalı.
 - **Git:**
-  - Geliştirici reposu private, ana dal `main` (geliştirme `dev` dalında).
+  - Repo `abdulkadirerdem/vlogkit-studio`, ana dal `main`: her iş `main`'den açılan bir dalda yapılır, PR `main`'e açılır, repo sahibi CI (`test`) yeşilken birleştirir. `feat/` ile başlayan dal Windows 3B testini de çalıştırır (~90 dk); gerekmiyorsa `fix/`, `docs/` ya da `chore/` kullan.
   - Commit ve push'u kullanıcı istediğinde yap.
   - Commit mesajları İngilizce, kısa başlık + madde madde gövde. Sonunda Co-Authored-By satırı olsun.
   - Medya ve build dosyaları asla commit'lenmez.
