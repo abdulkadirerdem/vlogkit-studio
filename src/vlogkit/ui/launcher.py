@@ -15,10 +15,12 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 
+from vlogkit import __version__
 from vlogkit.config import BUILD_DIR, FONTS_DIR, REPO_ROOT
 
 DEFAULT_PORT = 8765
 APP_NAME = "vlogkit Stüdyo"
+BUNDLE_ID = "com.vlogkit.studio"
 LOG = BUILD_DIR / "ui" / "server.log"
 DESKTOP = Path.home() / "Desktop"
 APPLICATIONS = Path.home() / "Applications"
@@ -167,6 +169,14 @@ def create_shortcut(dest_dir: Path = DESKTOP, name: str = APP_NAME) -> Path:
     subprocess.run(
         ["/usr/libexec/PlistBuddy", "-c", "Delete :CFBundleIconName", plist], capture_output=True
     )
+    for key, value in (
+        ("CFBundleIdentifier", BUNDLE_ID),
+        ("CFBundleDisplayName", name),
+        ("CFBundleShortVersionString", __version__),
+    ):
+        subprocess.run(
+            ["plutil", "-replace", key, "-string", value, plist], check=True, capture_output=True
+        )
     subprocess.run(["codesign", "--force", "--sign", "-", str(app)], capture_output=True)
     subprocess.run(["touch", str(app)], check=False)  # make Finder pick up the new icon
     subprocess.run([str(LSREGISTER), "-f", str(app)], capture_output=True)
