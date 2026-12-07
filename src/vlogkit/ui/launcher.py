@@ -16,7 +16,7 @@ import webbrowser
 from pathlib import Path
 
 from vlogkit import __version__
-from vlogkit.config import BUILD_DIR, FONTS_DIR, REPO_ROOT
+from vlogkit.config import BUILD_DIR, FONTS_DIR, REPO_ROOT, installed
 
 DEFAULT_PORT = 8765
 APP_NAME = "vlogkit Stüdyo"
@@ -149,7 +149,7 @@ def create_shortcut(dest_dir: Path = DESKTOP, name: str = APP_NAME) -> Path:
             ) from e
     # an installed copy runs exactly its release's lock (a rewritten uv.lock would look like a
     # hand edit to the updater)
-    frozen = " --frozen" if (REPO_ROOT / ".release").exists() else ""
+    frozen = " --frozen" if installed(REPO_ROOT) else ""
     path_env = "/opt/homebrew/bin:/opt/homebrew/sbin:$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
     script = [
         f'set repo to "{REPO_ROOT}"',

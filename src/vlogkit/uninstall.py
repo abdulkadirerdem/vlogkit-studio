@@ -10,7 +10,7 @@ Two levels:
 Always kept: the videos and deliveries in ~/yt-vlogs, Homebrew itself, Apple's developer tools,
 uv and Claude Code / Codex (other software may use them). The user's projects, job history,
 local manifest and vocabulary are copied to ~/yt-vlogs/vlogkit-yedek-<date> first. A developer
-checkout (no `.release`) is never removed.
+checkout (no `.release`, or a `.developer` file beside it) is never removed.
 
 The removal runs as a detached script once the studio has stopped: it deletes the studio's own
 folder. The desktop app goes to the Trash through Finder (macOS protects an app another process
@@ -25,7 +25,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from vlogkit.config import REPO_ROOT, VLOGS_ROOT, WHISPER_MODEL_HOME
+from vlogkit.config import REPO_ROOT, VLOGS_ROOT, WHISPER_MODEL_HOME, installed
 
 MODES = ("app", "all")
 APPS = {
@@ -44,7 +44,7 @@ KEEP_FROM_APP = (
 def allowed() -> bool:
     import sys
 
-    return (REPO_ROOT / ".release").exists() and sys.platform != "win32"  # Windows: by hand for now
+    return installed(REPO_ROOT) and sys.platform != "win32"  # Windows: by hand for now
 
 
 def _size(path: Path) -> int:

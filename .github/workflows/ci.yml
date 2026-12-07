@@ -1,0 +1,43 @@
+# Tests and lint on every pull request (forks too) and on main. Read-only token, no secrets:
+# a fork's code runs here, so this workflow never uses pull_request_target. Actions are pinned
+# to a commit (the tag is in the comment). Tests that need ffmpeg-full skip themselves here.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-15  # Apple Silicon, like the users' Macs
+    timeout-minutes: 30
+    env:
+      VLOGKIT_NOTIFY: "0"
+      VLOGKIT_CAFFEINATE: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+
+      - name: Developer checkout, not an installed copy
+        run: touch .developer
+
+      - name: Python environment
+        run: uv sync --frozen
+
+      - name: Lint
+        run: uv run --frozen ruff check .
+
+      - name: Tests
+        run: uv run --frozen pytest -q

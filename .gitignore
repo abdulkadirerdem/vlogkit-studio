@@ -39,3 +39,5 @@ build/
 /recipes/
 /assets/vocab.txt
 /assets/manifest.local.toml
+# A checkout someone develops in (not an installed copy): `touch .developer`
+/.developer

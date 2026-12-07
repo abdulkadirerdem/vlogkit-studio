@@ -1,0 +1,121 @@
+# The 3D videos on a real Windows machine: environment, studio, setup API, Blender, the voice
+# model, the 3D library and a short video end to end. Runs on pushes to feat/* and dev, and by
+# hand. The rendered video and the previews are kept as an artifact to look at.
+name: windows-3d
+
+on:
+  push:
+    branches: ["feat/**", "dev"]
+    paths: ["src/**", "tests/test_scene3d.py", "scripts/install.ps1", ".github/workflows/windows-3d.yml", "pyproject.toml", "uv.lock"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      PYTHONUTF8: "1"
+      VLOGKIT_VLOGS_ROOT: C:\yt-vlogs
+      VLOGKIT_3D_ENGINE: cycles   # no GPU on the runner: EEVEE needs one
+      VLOGKIT_3D_RES: "0.25"
+      VLOGKIT_CAFFEINATE: "0"
+      VLOGKIT_NOTIFY: "0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Python environment
+        run: uv sync --frozen
+
+      - name: Tests (3D, Windows helpers)
+        run: uv run pytest -q tests/test_scene3d.py
+
+      - name: FFmpeg (full build) and Blender
+        run: |
+          choco install ffmpeg-full blender -y --no-progress
+          $b = Get-ChildItem "C:\Program Files\Blender Foundation" -Recurse -Filter blender.exe | Select-Object -First 1
+          "VLOGKIT_BLENDER=$($b.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "C:\ProgramData\chocolatey\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
+      - name: vlogkit sees the tools
+        run: |
+          uv run vlogkit doctor
+          uv run vlogkit 3d status
+
+      - name: Desktop shortcut and the studio server
+        run: |
+          uv run vlogkit shortcut
+          if (-not (Test-Path "$([Environment]::GetFolderPath('Desktop'))\vlogkit Stüdyo.lnk")) { throw "kısayol yok" }
+          uv run vlogkit open
+          uv run python scripts/ci/studio_check.py
+
+      - name: 3D library
+        run: uv run vlogkit 3d fetch
+
+      - name: Memory and disk (before the voice model)
+        if: always()
+        run: |
+          $os = Get-CimInstance Win32_OperatingSystem
+          "RAM free {0:N1} / {1:N1} GB, commit free {2:N1} / {3:N1} GB" -f ($os.FreePhysicalMemory/1MB), ($os.TotalVisibleMemorySize/1MB), ($os.FreeVirtualMemory/1MB), ($os.TotalVirtualMemorySize/1MB)
+          Get-CimInstance Win32_PageFileUsage | Format-Table Name, AllocatedBaseSize, CurrentUsage
+          Get-PSDrive -PSProvider FileSystem | Format-Table Name, @{n="FreeGB";e={[math]::Round($_.Free/1GB,1)}}, @{n="UsedGB";e={[math]::Round($_.Used/1GB,1)}}
+          Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 8 Name, Id, @{n="MB";e={[math]::Round($_.WorkingSet64/1MB)}}, @{n="CommitMB";e={[math]::Round($_.PagedMemorySize64/1MB)}} | Format-Table
+
+      - name: The Turkish voice model
+        run: |
+          uv run vlogkit 3d install-voice
+          uv run vlogkit 3d voice "Peki ya dünyadaki herkes aynı anda zıplasaydı?"
+          uv run vlogkit 3d status
+
+      - name: A short 3D video end to end
+        run: |
+          uv run vlogkit 3d new ci-deneme --title "Peki ya?"
+          $scene = @'
+          {
+            "title": "Peki ya?",
+            "output": "3d/ci-deneme",
+            "voice": {"engine": "auto"},
+            "quality": "draft",
+            "cast": {"ali": {"sex": "male", "shirt": "#f2b134", "pants": "#35507a"}},
+            "hud": {"label": "SAYAÇ"},
+            "beats": [
+              {"say": "Peki ya herkes [zıplasaydı]?", "set": "room",
+               "actors": [{"who": "ali", "at": [0, 0], "face": "surprised", "do": [{"do": "shock", "to": 0.4}, {"do": "jump"}]}],
+               "camera": {"frame": "full", "move": "push"}, "hud": {"value": 1}, "sfx": ["whoosh"]},
+              {"say": "Sekiz milyar insan havada.", "set": "street",
+               "actors": [{"who": "ali", "at": [0, 1], "face": "happy", "do": [{"do": "jump", "from": "havada"}]}],
+               "fx": [{"kind": "crack", "pos": [0, 0.5], "at": "havada"}],
+               "shots": [{"camera": {"frame": "wide", "on": "ali", "move": "pull"}},
+                         {"cue": "havada", "camera": {"frame": "full", "on": "ali"}, "look": "security"}],
+               "hud": {"value": 8000000000, "text": "8 MİLYAR", "at": "havada"}}
+            ],
+            "end": {"tag": "PART 2 İÇİN", "title": "TAKİPTE KAL", "seconds": 1.0}
+          }
+          '@
+          [IO.File]::WriteAllText("projects\ci-deneme\scene.json", $scene, (New-Object Text.UTF8Encoding $false))
+          uv run vlogkit 3d plan ci-deneme
+          uv run vlogkit 3d preview ci-deneme -t 0.5 -t 3 -t 4.5
+          uv run vlogkit build ci-deneme
+          uv run vlogkit check "$env:VLOGKIT_VLOGS_ROOT\3d\ci-deneme.mp4"
+
+      - name: Collect the results
+        if: always()
+        run: |
+          $out = "ci-results"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          foreach ($p in @("C:\yt-vlogs\3d\*", "build\ci-deneme\v1\preview3d\*.jpg", "build\voices\ses-*.wav", "build\ui\server.log")) {
+            Copy-Item $p $out -ErrorAction SilentlyContinue
+          }
+          Get-ChildItem $out
+
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-3d
+          path: ci-results
+          if-no-files-found: warn

@@ -41,7 +41,10 @@ class UpdateError(RuntimeError):
 
 
 def channel() -> dict | None:
-    """{"repo": url, "version": ...} for an installed copy, None for a developer checkout."""
+    """{"repo": url, "version": ...} for an installed copy, None for a developer checkout (no
+    `.release`, or a `.developer` file beside it)."""
+    if (RELEASE_FILE.parent / ".developer").exists():
+        return None
     try:
         data = json.loads(RELEASE_FILE.read_text())
         return data if data.get("repo") else None
