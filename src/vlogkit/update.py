@@ -1,8 +1,9 @@
 """Updates for an installed copy: the public release repo, one tag per version.
 
-install.sh clones the release repo; its root holds `.release` (written by scripts/release.py), so
-the copy knows it is an installed one and where its updates come from. A developer checkout has no
-`.release` and never updates itself.
+install.sh clones the release repo at its newest version tag; its root holds the tracked `.release`
+(scripts/release.py sets its version), so the copy knows it is an installed one and where its
+updates come from. A developer checkout (no `.release`, or a `.developer` beside it) never updates
+itself. Merging into main reaches no one: only a new `v*` tag does.
 
 The studio asks the repo for its version tags now and then (`git ls-remote`, anonymous https),
 shows "Güncelleme var" when a newer one exists, with that version's notes from CHANGELOG.md, and

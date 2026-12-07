@@ -41,3 +41,5 @@ build/
 /assets/manifest.local.toml
 # A checkout someone develops in (not an installed copy): `touch .developer`
 /.developer
+# The release script's list of private terms: stays on the maintainer's machine
+/scripts/private-terms.txt

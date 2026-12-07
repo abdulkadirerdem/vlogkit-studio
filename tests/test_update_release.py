@@ -1,7 +1,8 @@
-"""Installed copies: version tags, update notes, applying an update; publishing a release."""
+"""Installed copies: version tags, update notes, applying an update; releasing a version."""
 
 import importlib.util
 import json
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -130,48 +131,6 @@ def test_apply_keeps_the_users_work_and_stashes_hand_edits(installed):
         update.apply("not-a-version")
 
 
-def test_release_drops_the_developers_own_work(tmp_path):
-    rel = _release_module()
-    snap = tmp_path / "snap"
-    for rel_path, text in {
-        "projects/_template/edit.py": "t",
-        "projects/gezi-vlog01/edit.py": "r",
-        "projects/gezi-vlog01/NOTES.md": "özel notlar",
-        "tests/test_x.py": "x",
-        "recipes/a.md": "a",
-        "assets/vocab.txt": "Kaçkar",
-        "assets/manifest.toml": "",
-        "scripts/install.sh": "#!/bin/bash",
-        "README.md": "geliştirici belgesi",
-        "docs/public/README.md": "herkese açık sayfa",
-        ".gitignore": "build/\n",
-        "CHANGELOG.md": (
-            "## [1.0.0]\n### Eklendi\n- **Araç:** genel\n- **`gezi-vlog01` varyant 4:** özel\n"
-            "  - alt madde\n- **Başka:** genel\n\nİlk video (`gezi-vlog01`) için.\n"
-        ),
-    }.items():
-        p = snap / rel_path
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(text)
-    dropped = rel.filter_snapshot(snap, "1.0.0", "https://example.com/r.git")
-    assert dropped == ["gezi-vlog01"]
-    assert sorted(p.name for p in (snap / "projects").iterdir()) == ["_template"]
-    assert not (snap / "tests").exists() and not (snap / "recipes").exists()
-    assert not (snap / "assets" / "vocab.txt").exists()
-    cl = (snap / "CHANGELOG.md").read_text()
-    assert "rize25" not in cl and "alt madde" not in cl
-    assert "- **Araç:** genel" in cl and "- **Başka:** genel" in cl and "### Eklendi" in cl
-    assert "/projects/*" in (snap / ".gitignore").read_text()
-    assert json.loads((snap / ".release").read_text())["version"] == "1.0.0"
-    assert (snap / "install.sh").exists()
-    assert (snap / "README.md").read_text() == "herkese açık sayfa" and not (
-        snap / "docs/public"
-    ).exists()
-    (snap / "docs").mkdir(exist_ok=True)
-    (snap / "docs" / "x.md").write_text(f"bkz. {Path.home()}/yt-vlogs")
-    assert rel.leaks(snap) == [f"docs/x.md: {Path.home()}"]
-
-
 def test_a_failed_update_leaves_everything_as_it_was(installed, monkeypatch):
     _, home = installed
     before = git(home, "rev-parse", "HEAD").stdout
@@ -196,21 +155,6 @@ def test_commits_made_in_the_copy_are_kept_on_a_branch(installed):
     assert "ajan" in git(home, "show", f"{branch}:tool.py").stdout
 
 
-def test_public_changelog_and_private_terms(tmp_path):
-    rel = _release_module()
-    text = (
-        "# Changelog\n\n## [0.14.0] - x\n- **Kurulum:** genel\n- **`film-a` v2:** özel\n\n"
-        "## [0.13.0] - y\n- eski ve özel\n"
-    )
-    out = rel.public_changelog(text, ["film-a"])
-    assert "Kurulum" in out and "film-a" not in out and "0.13.0" not in out and "# Changelog" in out
-    words = rel._words(["ali", "8:15"])
-    assert words.search("Ali geldi") and words.search("ali-vlog01") and words.search("süre 8:15")
-    assert not words.search("alive") and not words.search("kalite")
-    (tmp_path / "a.md").write_text("Ali'nin videosu")
-    assert rel.leaks(tmp_path, ["ali"]) == ["a.md: Ali"]
-
-
 def test_a_copy_unpacked_from_an_archive_joins_git_when_it_can(installed, tmp_path, monkeypatch):
     origin, _ = installed
     home = tmp_path / "arsiv"  # what install.sh unpacks before Apple's developer tools exist
@@ -228,3 +172,150 @@ def test_a_copy_unpacked_from_an_archive_joins_git_when_it_can(installed, tmp_pa
     assert update.apply("0.2.0").startswith("0.2.0 kuruldu")
     assert (home / "tool.py").read_text() == "X = 'yeni'\n"
     assert (home / "projects" / "benim" / "edit.py").exists()
+
+
+# scripts/release.py: prepare (release PR) and publish (tag)
+
+
+def test_release_turns_unreleased_into_the_version():
+    rel = _release_module()
+    text = (
+        "# Changelog\n\nFormat: x.\n\n## [Yayınlanmadı]\n\n### Eklendi\n- yeni\n\n"
+        "## [0.3.0] - 2026-10-09\n### Eklendi\n- üçüncü\n"
+    )
+    out = rel.cut_changelog(text, "0.4.0", "2026-12-07")
+    assert out.startswith(
+        "# Changelog\n\nFormat: x.\n\n## [Yayınlanmadı]\n\n## [0.4.0] - 2026-12-07\n\n"
+        "### Eklendi\n- yeni\n\n## [0.3.0] - 2026-10-09\n"
+    )
+    assert rel.section(out, rel.UNRELEASED) == ""
+    assert rel.section(out, "## [0.4.0]") == "### Eklendi\n- yeni"
+    shown = update.notes(out, "0.3.0", "0.4.0")  # what the studio shows before the update
+    assert shown.startswith("## [0.4.0]") and "- yeni" in shown and "üçüncü" not in shown
+    with pytest.raises(SystemExit):
+        rel.cut_changelog(out, "0.5.0", "2026-12-08")  # nothing unreleased
+
+
+def test_release_sets_the_version_in_every_file(tmp_path):
+    rel = _release_module()
+    files = ("pyproject.toml", "src/vlogkit/__init__.py", "uv.lock")
+    for f in (*files, ".release"):
+        (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(ROOT / f, tmp_path / f)
+    rel.set_version(tmp_path, "9.8.7")
+    for f in files:  # one line each, the version
+        old, new = (ROOT / f).read_text().splitlines(), (tmp_path / f).read_text().splitlines()
+        changed = [b for a, b in zip(old, new, strict=True) if a != b]
+        assert len(changed) == 1 and "9.8.7" in changed[0], f
+    release = json.loads((tmp_path / ".release").read_text())
+    assert release == {**json.loads((ROOT / ".release").read_text()), "version": "9.8.7"}
+    (tmp_path / "uv.lock").write_text("")
+    with pytest.raises(SystemExit):
+        rel.set_version(tmp_path, "9.8.8")
+
+
+def test_publish_needs_the_merged_release_and_green_ci():
+    rel = _release_module()
+    ok = "## [Yayınlanmadı]\n\n## [0.4.0] - x\n- yeni\n"
+    assert rel.publish_problems(ok, "0.4.0", False, "success") == []
+    assert "zaten" in rel.publish_problems(ok, "0.4.0", True, "success")[0]
+    assert (
+        "prepare 0.4.0"
+        in rel.publish_problems("## [Yayınlanmadı]\n- yeni\n", "0.4.0", False, "success")[0]
+    )
+    later = "## [Yayınlanmadı]\n- sonra\n\n## [0.4.0] - x\n- yeni\n"
+    assert "yayınlanmamış" in rel.publish_problems(later, "0.4.0", False, "success")[0]
+    assert "sürüyor" in rel.publish_problems(ok, "0.4.0", False, "pending")[0]
+    assert "failure" in rel.publish_problems(ok, "0.4.0", False, "failure")[0]
+    assert "missing" in rel.publish_problems(ok, "0.4.0", False, "missing")[0]
+
+
+def test_private_terms_are_whole_words_and_stop_a_release(tmp_path):
+    rel = _release_module()
+    words = rel._words(["ali", "8:15"])
+    assert words.search("Ali geldi") and words.search("ali-vlog01") and words.search("süre 8:15")
+    assert not words.search("alive") and not words.search("kalite")
+    (tmp_path / "a.md").write_text("Ali'nin videosu")
+    assert rel.leaks(tmp_path, ["ali"]) == ["a.md: Ali"]
+    (tmp_path / "b.md").write_text(f"bkz. {Path.home()}/yt-vlogs")
+    assert f"b.md: {Path.home()}" in rel.leaks(tmp_path, [])
+    (tmp_path / "terms.txt").write_text("# kişiler\nali  # arkadaş\n\n")
+    assert rel.private_terms(tmp_path / "terms.txt") == ["ali"]
+    assert "/scripts/private-terms.txt" in (ROOT / ".gitignore").read_text().splitlines()
+
+
+@pytest.fixture
+def release_repo(tmp_path, monkeypatch):
+    """The release repo at 0.3.0 with unreleased work, and the maintainer's clone of it."""
+    rel = _release_module()
+    origin = tmp_path / "origin"
+    (origin / "src" / "vlogkit").mkdir(parents=True)
+    git(origin, "init", "-q", "-b", "main")
+    git(origin, "config", "user.email", "t@t")
+    git(origin, "config", "user.name", "t")
+    (origin / "CHANGELOG.md").write_text(
+        "# Changelog\n\n## [Yayınlanmadı]\n- yeni\n\n## [0.3.0] - x\n- eski\n"
+    )
+    (origin / "pyproject.toml").write_text('[project]\nname = "vlogkit"\nversion = "0.3.0"\n')
+    (origin / "src" / "vlogkit" / "__init__.py").write_text('__version__ = "0.3.0"\n')
+    (origin / "uv.lock").write_text('[[package]]\nname = "vlogkit"\nversion = "0.3.0"\n')
+    (origin / ".release").write_text(json.dumps({"repo": "r", "version": "0.3.0"}))
+    git(origin, "add", "-A")
+    git(origin, "commit", "-q", "-m", "0.3.0")
+    git(origin, "tag", "-a", "v0.3.0", "-m", "0.3.0")
+    git(origin, "checkout", "-q", "-b", "elsewhere")  # pushes to main land in a non-bare repo
+    clone = tmp_path / "clone"
+    git(tmp_path, "clone", "-q", str(origin), str(clone))
+    monkeypatch.setattr(rel, "ROOT", clone)
+    monkeypatch.setattr(rel, "REPO", str(origin))
+    monkeypatch.setattr(rel, "TERMS", tmp_path / "no-terms.txt")
+    monkeypatch.setattr(rel, "identity", lambda: ["-c", "user.name=bot", "-c", "user.email=b@b"])
+    monkeypatch.setattr(rel, "signs", lambda: False)
+    monkeypatch.setattr(rel, "ci_state", lambda sha: "success")
+    made = []
+    monkeypatch.setattr(rel, "gh", lambda *a: made.append(a) or "https://example.com/pull/7")
+    monkeypatch.setattr(rel, "release_page", lambda *a: made.append(a) and "")
+    return rel, origin, clone, made
+
+
+def test_prepare_opens_a_release_pr_and_publish_tags_it(release_repo, capsys):
+    rel, origin, clone, made = release_repo
+    rel.prepare("0.4.0", dry_run=True)
+    assert "5 files changed" in capsys.readouterr().out and not made
+    with pytest.raises(SystemExit):
+        rel.prepare("0.3.0", dry_run=True)  # not newer than main
+    rel.prepare("0.4.0", dry_run=False)
+    assert git(clone, "worktree", "list").stdout.count("\n") == 1  # the temporary one is gone
+    pr = made.pop()
+    assert (
+        pr[:2] == ("pr", "create")
+        and "release/0.4.0" in pr
+        and "- yeni" in pr[pr.index("--body") + 1]
+    )
+    head = git(origin, "log", "-1", "--format=%s|%ae", "release/0.4.0").stdout.strip()
+    assert head == "vlogkit 0.4.0|b@b"
+    with pytest.raises(SystemExit, match=r"v0\.3\.0 zaten yayında"):
+        rel.publish(dry_run=True)  # the release PR is not merged yet: main is still 0.3.0
+    git(origin, "checkout", "-q", "main")
+    git(origin, "merge", "-q", "--ff-only", "release/0.4.0")  # the PR is merged
+    git(origin, "checkout", "-q", "elsewhere")
+    rel.publish(dry_run=True)
+    assert not git(origin, "tag", "--list", "v0.4.0").stdout.strip()
+    rel.publish(dry_run=False)
+    tag = git(origin, "for-each-ref", "refs/tags/v0.4.0", "--format=%(objecttype) %(taggeremail)")
+    assert tag.stdout.strip() == "tag <b@b>"  # annotated, by the noreply identity
+    assert (
+        git(origin, "rev-parse", "v0.4.0^{commit}").stdout
+        == git(origin, "rev-parse", "main").stdout
+    )
+    assert made[-1][:2] == ("v0.4.0", "0.4.0") and "- yeni" in made[-1][2]
+    with pytest.raises(SystemExit, match="zaten yayında"):
+        rel.publish(dry_run=False)
+
+
+def test_installers_start_from_the_newest_release():
+    for name in ("install.sh", "install.ps1"):
+        root, script = (ROOT / name).read_text(), (ROOT / "scripts" / name).read_text()
+        assert root == script, f"{name} ile scripts/{name} aynı olmalı"
+        assert "--sort=-v:refname" in script and "refs/tags/" in script
+        assert "pull --quiet --ff-only origin main" not in script

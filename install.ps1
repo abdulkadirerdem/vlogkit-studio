@@ -49,18 +49,29 @@ if (Test-Path (Join-Path $Dest ".release")) {
     Step "vlogkit zaten kurulu; son sürüme getiriliyor"
     if (Get-Command git -ErrorAction SilentlyContinue) {
         git -C $Dest fetch --quiet --tags origin
-        git -C $Dest pull --quiet --ff-only origin main
+        $tag = git -C $Dest tag --list 'v*' --sort=-v:refname | Select-Object -First 1
+        if ($tag) { git -C $Dest checkout --quiet -B main $tag }
     }
 } elseif (Test-Path $Dest) {
     Fail "$Dest var ama bir vlogkit kurulumu değil. Başka bir yere taşı, sonra tekrar çalıştır."
 } elseif (Get-Command git -ErrorAction SilentlyContinue) {
     Step "vlogkit indiriliyor"
     git clone --quiet "https://github.com/$Repo.git" $Dest
+    # main, son sürümden ileride olabilir: kopya son sürüm etiketinden başlar
+    $tag = git -C $Dest tag --list 'v*' --sort=-v:refname | Select-Object -First 1
+    if ($tag) { git -C $Dest checkout --quiet -B main $tag }
 } else {
     # Git henüz yok (Stüdyo'nun kurulum ekranından gelir): son sürümün arşivi
     Step "vlogkit indiriliyor"
+    $tag = $null
+    try {
+        $tag = (Invoke-RestMethod "https://api.github.com/repos/$Repo/tags?per_page=100" -UseBasicParsing).name |
+            Where-Object { $_ -match '^v\d+\.\d+\.\d+$' } |
+            Sort-Object { [version]$_.Substring(1) } | Select-Object -Last 1
+    } catch { }
+    $ref = if ($tag) { "refs/tags/$tag" } else { "refs/heads/main" }
     $zip = Join-Path $env:TEMP "vlogkit-main.zip"
-    Invoke-WebRequest "https://github.com/$Repo/archive/refs/heads/main.zip" -OutFile $zip -UseBasicParsing
+    Invoke-WebRequest "https://github.com/$Repo/archive/$ref.zip" -OutFile $zip -UseBasicParsing
     $tmp = Join-Path $env:TEMP "vlogkit-unpack"
     if (Test-Path $tmp) { Remove-Item -Recurse -Force $tmp }
     Expand-Archive $zip $tmp
