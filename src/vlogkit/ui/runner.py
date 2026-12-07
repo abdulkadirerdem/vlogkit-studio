@@ -565,6 +565,7 @@ class JobStore:
         self.procs: dict[str, subprocess.Popen] = {}
         # Claude jobs whose stdin is still open: messages written now join the running turn
         self.live: dict[str, Any] = {}
+        self.background: dict[str, int] = {}
         self.stopping: set[str] = (
             set()
         )  # stop requested; final status is set when the process exits
@@ -667,7 +668,8 @@ class JobStore:
         if f is None or not Path(snap).is_file():
             raise FileNotFoundError(f"sürüm bulunamadı: {snap}")
         made = []
-        for k, scenario in enumerate(scenarios, 1):
+        start = 1 + sum(1 for j in self.jobs.values() if (j.parent or {}).get("job") == parent.id)
+        for k, scenario in enumerate(scenarios, start):
             fork = versions.fork_project(f)
             job = self.create(
                 f"Deneme {k} · {scenario[:60]}",
@@ -992,6 +994,8 @@ class JobStore:
         message on its way Claude answers it as the next turn; if it never takes it (no replay,
         nothing new for `wait` s) the run ends anyway and the message goes out as a new run."""
         with self.cond:
+            if self.background.get(job.id):
+                return
             if any(q.get("sent") for q in job.queue):
                 t = threading.Timer(wait, self._close_if_idle, args=(job, len(job.events)))
                 t.daemon = True
@@ -1004,6 +1008,8 @@ class JobStore:
 
     def _close_if_idle(self, job: Job, mark: int) -> None:
         with self.cond:
+            if self.background.get(job.id):
+                return
             if len(job.events) != mark or not any(q.get("sent") for q in job.queue):
                 return  # it took the message (or more happened): the next answer decides
             stdin = self.live.pop(job.id, None)
@@ -1078,6 +1084,10 @@ class JobStore:
                         job, {"kind": "system", "text": f"Ajan ayarı almadı: {r.get('error')}"}
                     )
                 continue
+            if obj.get("type") == "system" and obj.get("subtype") == "background_tasks_changed":
+                with self.cond:
+                    self.background[job.id] = len(obj.get("tasks") or [])
+                continue
             if obj.get("type") == "user" and obj.get("isReplay"):
                 uid = obj.get("uuid")
                 if uid != first and self._taken(job, uid, answered):
@@ -1118,6 +1128,7 @@ class JobStore:
         self.procs.pop(job.id, None)
         with self.cond:
             self.live.pop(job.id, None)
+            self.background.pop(job.id, None)
             for q in job.queue:  # written but never taken (a stop, a crash): send them again later
                 q.pop("sent", None)
                 q.pop("uuid", None)
