@@ -144,8 +144,13 @@ Kullanıcı çıktı videosunun altındaki zaman çizelgesinden mesaja satır ek
   - Kodu ekle, sonra bir test yaz.
   - `docs/workflow.md` (yeni tuzak varsa), `README.md` ve `CHANGELOG.md`'yi güncelle.
   - `docs/prompts.md`'yi güncelle, sonra `uv run python scripts/build_prompts_page.py --out <scratchpad>/p.html` ile sayfayı üret ve prompt artifact'ini aynı adrese yeniden yayınla. Adres `docs/prompts.md` içindeki meta satırında.
-  - Kurulu kopyaları etkileyen bir değişiklikse (yeni bağımlılık, yeni araç ya da model, yeni ayar dosyası) Stüdyo'nun kurulum adımlarını (`ui/setup.py` `steps`), `KURULUM.md`'yi ve herkese açık sayfayı (`docs/public/README.md`) da güncelle. `install.sh` yalnız Stüdyo'yu kurar; ağır parçalar kurulum ekranından gelir. Kullanıcıya ait yeni bir dosya türü (proje verisi gibi) eklersen yayın reposunda git dışında kalmalı: `scripts/release.py` içindeki `IGNORE_EXTRA`.
-  - **Yayın:** Kullanıcı `main`'e birleştirmeyi istediğinde, birleştirdikten sonra `uv run python scripts/release.py` çalıştır: araç kodu herkese açık `vlogkit-studio` reposuna yeni sürüm etiketiyle gider, kurulu kopyalar Stüdyo'dan günceller. Aynı sürüm numarası ikinci kez yayınlanmaz; yeni yayın için sürümü artır. Yayın kişisel bir terim bulup durursa (`scripts/private-terms.txt`) o yeri genelleştir (kişi adı, kişisel süre, özel video adı yerine genel ifade), terimi listeden çıkarma. Kişi adlarını ve özel ayrıntıları docs/ ve kod yorumlarına baştan yazma.
+  - Kurulu kopyaları etkileyen bir değişiklikse (yeni bağımlılık, yeni araç ya da model, yeni ayar dosyası) Stüdyo'nun kurulum adımlarını (`ui/setup.py` `steps`), `KURULUM.md`'yi ve herkese açık sayfayı (`README.md`) da güncelle. `install.sh` yalnız Stüdyo'yu kurar; ağır parçalar kurulum ekranından gelir. Kullanıcıya ait yeni bir dosya türü (proje verisi gibi) eklersen git dışında kalmalı: `.gitignore`'daki "Your own work" bölümü (güncelleme izlenmeyen dosyalara dokunmaz).
+  - **Yayın:** `main`'e birleşmek kimseye ulaşmaz; kurulu kopyalar ve yeni kurulumlar en yeni `v*` etiketini izler. Kullanıcı yayın isteyince:
+    1. `uv run python scripts/release.py prepare X.Y.Z --dry-run`, sonra `--dry-run`'sız: sürüm PR'ını açar. CHANGELOG'daki "Yayınlanmadı" bölümü o sürümün olur; `pyproject.toml`, `__init__.py`, `uv.lock` ve `.release`'teki sürüm güncellenir.
+    2. CI yeşilken kullanıcı PR'ı birleştirir.
+    3. `uv run python scripts/release.py publish`: `main` o sürümse ve CI yeşilse etiketler (git'te imza anahtarı varsa imzalı) ve GitHub Release açar. Kurulu kopyalar en geç bir saatte "Güncelleme var" görür.
+    - Etiketi yalnız repo yöneticisi açabilir (kural). Aynı sürüm ikinci kez yayınlanmaz; yeni yayın için sürümü artır.
+    - Betik kişisel bir terim bulup durursa (`scripts/private-terms.txt`, git dışında) o yeri genelleştir (kişi adı, kişisel süre, özel video adı yerine genel ifade), terimi listeden çıkarma. Kişi adlarını ve özel ayrıntıları docs/ ve kod yorumlarına baştan yazma.
 - **Kontroller:** `uv run pytest` ve `uv run ruff check .` temiz kalmalı.
 - **Git:**
   - Geliştirici reposu private, ana dal `main` (geliştirme `dev` dalında).

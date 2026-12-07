@@ -18,6 +18,14 @@ step() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 fail() { printf '\n\033[31mKurulum durdu: %s\033[0m\n' "$*" >&2; exit 1; }
 trap 'fail "beklenmedik bir hata oldu (satır $LINENO). Aynı satırı tekrar çalıştırmayı dene."' ERR
 
+# main, son sürümden ileride olabilir (birleşmiş ama yayınlanmamış değişiklikler): kopya son sürüm
+# etiketinden (vX.Y.Z) başlar, güncellemeler de oradan devam eder. Okunamazsa boş (o zaman main).
+newest_tag() {
+  curl -fsSL "https://api.github.com/repos/$REPO/tags?per_page=100" 2>/dev/null \
+    | sed -n 's/.*"name": *"v\([0-9]*\.[0-9]*\.[0-9]*\)".*/\1/p' \
+    | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1 || true
+}
+
 [ "$(uname -s)" = "Darwin" ] || fail "vlogkit yalnız macOS'ta çalışır."
 [ "$(uname -m)" = "arm64" ] || fail "vlogkit Apple Silicon (M1 ve sonrası) bir Mac ister."
 major="$(sw_vers -productVersion | cut -d. -f1)"
@@ -38,12 +46,17 @@ elif [ -e "$DEST" ]; then
 elif xcode-select -p >/dev/null 2>&1; then
   step "vlogkit indiriliyor"
   git clone --quiet "https://github.com/$REPO.git" "$DEST"
+  tag="$(git -C "$DEST" tag --list 'v*' --sort=-v:refname | head -n 1)"
+  if [ -n "$tag" ]; then git -C "$DEST" checkout --quiet -B main "$tag"; fi
 else
   # Apple geliştirici araçları henüz yok (git onlarla gelir): son sürümün arşivi. Stüdyo, araçlar
   # kurulunca kopyayı git'e bağlar; güncellemeler o zaman da aynı yerden gelir.
   step "vlogkit indiriliyor"
+  tag="$(newest_tag)"
+  ref="refs/heads/main"
+  if [ -n "$tag" ]; then ref="refs/tags/v$tag"; fi
   mkdir -p "$DEST"
-  curl -fsSL "https://github.com/$REPO/archive/refs/heads/main.tar.gz" | tar -xz -C "$DEST" --strip-components 1
+  curl -fsSL "https://github.com/$REPO/archive/$ref.tar.gz" | tar -xz -C "$DEST" --strip-components 1
 fi
 cd "$DEST"
 step "Python ortamı hazırlanıyor"
