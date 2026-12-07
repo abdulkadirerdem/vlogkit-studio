@@ -28,7 +28,10 @@ from pathlib import Path
 from vlogkit.config import REPO_ROOT, VLOGS_ROOT, WHISPER_MODEL_HOME
 
 MODES = ("app", "all")
-DESKTOP_APP = Path.home() / "Desktop" / "vlogkit Stüdyo.app"
+APPS = {
+    "Masaüstü uygulaması (çöpe)": Path.home() / "Desktop" / "vlogkit Stüdyo.app",
+    "Uygulamalar'daki uygulama (çöpe)": Path.home() / "Applications" / "vlogkit Stüdyo.app",
+}
 KEEP_FROM_APP = (
     "projects",
     "recipes",
@@ -110,8 +113,9 @@ def plan(mode: str) -> dict:
             "size": _size(REPO_ROOT),
         },
     ]
-    if DESKTOP_APP.exists():
-        remove.append({"label": "Masaüstü uygulaması (çöpe)", "path": str(DESKTOP_APP), "size": 0})
+    for label, app in APPS.items():
+        if app.exists():
+            remove.append({"label": label, "path": str(app), "size": 0})
     if mode == "all":
         model = _speech_model()
         if model:
@@ -170,12 +174,13 @@ def script(mode: str, backup: Path) -> str:
             f"&& cp -R {q(str(src))} {q(str(backup / rel))}"
         )
     lines.append(f"rm -rf {q(str(backup / 'projects' / '_template'))}")
-    if DESKTOP_APP.exists():
-        app = str(DESKTOP_APP).replace('"', '\\"')
-        lines.append(
-            f"osascript -e {q(f'tell application "Finder" to delete (POSIX file "{app}" as alias)')}"
-            " >/dev/null 2>&1 || true"
-        )
+    for path in APPS.values():
+        if path.exists():
+            app = str(path).replace('"', '\\"')
+            lines.append(
+                f"osascript -e {q(f'tell application "Finder" to delete (POSIX file "{app}" as alias)')}"
+                " >/dev/null 2>&1 || true"
+            )
     if mode == "all":
         model = _speech_model()
         if model:

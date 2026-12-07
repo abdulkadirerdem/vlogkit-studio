@@ -1,6 +1,7 @@
 """Open the studio with one click: start the server in the background if needed, open the browser.
 
-`vlogkit shortcut` builds a macOS app on the Desktop that calls `vlogkit open`.
+`vlogkit shortcut` builds a macOS app that calls `vlogkit open`, on the Desktop and in
+~/Applications (Spotlight, Launchpad and Finder's Applications list it like any other app).
 """
 
 from __future__ import annotations
@@ -14,12 +15,20 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 
+from vlogkit import __version__
 from vlogkit.config import BUILD_DIR, FONTS_DIR, REPO_ROOT
 
 DEFAULT_PORT = 8765
 APP_NAME = "vlogkit Stüdyo"
+BUNDLE_ID = "com.vlogkit.studio"
 LOG = BUILD_DIR / "ui" / "server.log"
 DESKTOP = Path.home() / "Desktop"
+APPLICATIONS = Path.home() / "Applications"
+APP_DIRS = (DESKTOP, APPLICATIONS)
+LSREGISTER = Path(
+    "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework"
+    "/Support/lsregister"
+)
 
 
 def is_running(port: int = DEFAULT_PORT) -> bool:
@@ -128,13 +137,14 @@ def create_shortcut(dest_dir: Path = DESKTOP, name: str = APP_NAME) -> Path:
 
         return shortcut(name, REPO_ROOT, _icon_png)
     uv = shutil.which("uv") or "/opt/homebrew/bin/uv"
+    dest_dir.mkdir(parents=True, exist_ok=True)
     app = dest_dir / f"{name}.app"
     if app.exists():
         try:
             shutil.rmtree(app)
         except PermissionError as e:  # macOS protects an app another process made
             raise RuntimeError(
-                f"{app.name} değiştirilemedi (macOS uygulama koruması): masaüstündekini çöpe at, "
+                f"{app} değiştirilemedi (macOS uygulama koruması): onu çöpe at, "
                 "sonra tekrar `uv run vlogkit shortcut`"
             ) from e
     # an installed copy runs exactly its release's lock (a rewritten uv.lock would look like a
@@ -159,9 +169,37 @@ def create_shortcut(dest_dir: Path = DESKTOP, name: str = APP_NAME) -> Path:
     subprocess.run(
         ["/usr/libexec/PlistBuddy", "-c", "Delete :CFBundleIconName", plist], capture_output=True
     )
+    for key, value in (
+        ("CFBundleIdentifier", BUNDLE_ID),
+        ("CFBundleDisplayName", name),
+        ("CFBundleShortVersionString", __version__),
+    ):
+        subprocess.run(
+            ["plutil", "-replace", key, "-string", value, plist], check=True, capture_output=True
+        )
     subprocess.run(["codesign", "--force", "--sign", "-", str(app)], capture_output=True)
     subprocess.run(["touch", str(app)], check=False)  # make Finder pick up the new icon
+    subprocess.run([str(LSREGISTER), "-f", str(app)], capture_output=True)
+    subprocess.run(["mdimport", str(app)], capture_output=True)
     return app
+
+
+def create_shortcuts(dirs: tuple[Path, ...] = APP_DIRS) -> list[Path]:
+    """The app on the Desktop and in ~/Applications (Windows: one .lnk, as before)."""
+    if sys.platform == "win32":
+        return [create_shortcut()]
+    return [create_shortcut(d) for d in dirs]
+
+
+def refresh_shortcuts() -> list[Path]:
+    """After an update: rebuild the apps that are there; a Desktop app gets its ~/Applications twin."""
+    if sys.platform == "win32":
+        return []
+    if (DESKTOP / f"{APP_NAME}.app").exists():
+        return create_shortcuts()
+    if (APPLICATIONS / f"{APP_NAME}.app").exists():
+        return [create_shortcut(APPLICATIONS)]
+    return []
 
 
 def restart(port: int = DEFAULT_PORT, timeout: float = 30.0) -> None:

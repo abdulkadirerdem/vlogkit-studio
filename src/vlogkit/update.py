@@ -33,10 +33,7 @@ CHECK_EVERY = 3600.0  # an open studio sees a new version within the hour
 _VERSION = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
 
 
-REFRESH_SHORTCUT = (
-    "from vlogkit.ui.launcher import APP_NAME, DESKTOP, create_shortcut\n"
-    "if (DESKTOP / f'{APP_NAME}.app').exists(): create_shortcut(DESKTOP)"
-)
+REFRESH_SHORTCUT = "from vlogkit.ui.launcher import refresh_shortcuts\nrefresh_shortcuts()"
 
 
 class UpdateError(RuntimeError):
