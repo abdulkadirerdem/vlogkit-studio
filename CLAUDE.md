@@ -3,12 +3,12 @@
 Bu repo, kullanıcının vlog kurgu araç seti (ffmpeg + Pillow, Python 3.12+, uv). Oturumlar ya terminalden ya da `vlogkit ui` arayüzünden başlar (headless `claude -p`, ya da Codex seçildiyse `codex exec`; Codex bu dosyayı da okur). Kullanıcıya **Türkçe** yaz.
 
 ## Kurulu kopya mı, geliştirici kopyası mı
-Repo kökünde `.release` dosyası varsa bu bir **kullanıcı kurulumu**dur (`install.sh` ile kurulmuş, güncellemeler Stüdyo'dan gelir):
+Repo kökünde `.release` dosyası var ve yanında `.developer` yoksa bu bir **kullanıcı kurulumu**dur (`install.sh` ile kurulmuş, güncellemeler Stüdyo'dan gelir):
 - vlogkit'in kendi dosyalarını değiştirme: `src/`, `tools/`, `docs/`, `scripts/`, `CLAUDE.md`, `assets/manifest.toml`. Güncelleme onları yeniden yazar. Commit atma, push etme.
 - İşini `projects/<proje>/` altında yap (bu klasörler kullanıcınındır, güncelleme dokunmaz). Yeni lisanslı medyayı `assets/manifest.local.toml`'a aynı biçimde yaz; özel adları `assets/vocab.txt`'ye.
 - vlogkit'te eksik bir şey görürsen yalnız "Öneri:" satırı yaz; kullanıcı onu geliştiriciye iletir. Aşağıdaki "vlogkit'i geliştirince" ve "Git" kuralları kullanıcı kurulumunda geçerli değil.
 
-`.release` yoksa burası geliştirici kopyasıdır; kuralların hepsi geçerli.
+`.release` yoksa ya da yanında `.developer` varsa burası geliştirici kopyasıdır; kuralların hepsi geçerli. Bu repoyu geliştirmek için klonlayan kişi kökte `touch .developer` yapar (git dışında kalır); yoksa Stüdyo klonu kurulu kopya sanar, kendini güncellemeye çalışır.
 
 ## Yerleşim
 - **Ham görüntüler:** `~/yt-vlogs/<vlog>/`. Repo **dışında**, ama erişim var (`--add-dir ~/yt-vlogs`).

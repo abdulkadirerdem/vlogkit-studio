@@ -33,7 +33,16 @@ ASSETS_DIR = REPO_ROOT / "assets"
 FONTS_DIR = ASSETS_DIR / "fonts"
 MANIFEST = ASSETS_DIR / "manifest.toml"
 MANIFEST_LOCAL = ASSETS_DIR / "manifest.local.toml"  # media an installed copy added itself
-RELEASE = (REPO_ROOT / ".release").exists()  # an installed copy (release repo), not a checkout
+
+
+def installed(root: Path = REPO_ROOT) -> bool:
+    """An installed copy: cloned by install.sh, it carries the tracked `.release`. A checkout
+    someone develops in carries it too (same repo), so a `.developer` file beside it (untracked,
+    ignored) marks it as a developer copy: no self-updates, no uninstall, its own lock."""
+    return (root / ".release").exists() and not (root / ".developer").exists()
+
+
+RELEASE = installed()  # an installed copy, not a developer checkout
 PROJECTS_DIR = REPO_ROOT / "projects"
 LIBRARY_DIR = _env_path("VLOGKIT_LIBRARY", ASSETS_DIR / "library")
 BUILD_DIR = _env_path("VLOGKIT_BUILD", REPO_ROOT / "build")
