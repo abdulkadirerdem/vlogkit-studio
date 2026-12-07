@@ -607,20 +607,28 @@ async function refreshJobs() {
   syncTitle();
   const nav = $("#history"); nav.replaceChildren();
   let last = "";
-  const jobs = [...S.jobs.filter((j) => j.pinned), ...S.jobs.filter((j) => !j.pinned)];
+  const ids = new Set(S.jobs.map((j) => j.id));
+  const kids = new Map();
+  for (const j of S.jobs) if (j.parent && ids.has(j.parent)) kids.set(j.parent, [...(kids.get(j.parent) || []), j]);
+  const withKids = (list) => list.filter((j) => !(j.parent && ids.has(j.parent)))
+    .flatMap((j) => [j, ...(kids.get(j.id) || []).sort((a, b) => a.created - b.created).map((k) => ({ ...k, group: j }))]);
+  const jobs = withKids([...S.jobs.filter((j) => j.pinned), ...S.jobs.filter((j) => !j.pinned)]);
   if (!saved.get("seenInit", false)) {  // first run: what already exists counts as read
     saved.set("seen", Object.fromEntries(S.jobs.map((j) => [j.id, j.updated])));
     saved.set("seenInit", true);
   }
   const seenMap = saved.get("seen", {});
+  const mine = S.job && S.jobs.find((j) => j.id === S.job.id);
+  if (mine && S.job.status === "waiting" && mine.status !== "waiting") openJob(mine.id);
   for (const j of jobs) {
-    const day = j.pinned ? "Sabit" : dayLabel(j.updated);
+    const g = j.group || j;
+    const day = g.pinned ? "Sabit" : dayLabel(g.updated);
     if (day !== last) { nav.append(el("h2", { text: day })); last = day; }
     const codexTag = j.engine === "codex" ? el("span", { class: "eng", text: "Codex" }) : null;
     const open = S.job && S.job.id === j.id;
     if (open) seenNow(j);
     const unread = !open && j.status !== "running" && j.updated > (seenMap[j.id] || 0) + 1;
-    nav.append(el("div", { class: `item${open ? " on" : ""}${j.pinned ? " pinned" : ""}${unread ? " unread" : ""}`, role: "button", tabindex: "0",
+    nav.append(el("div", { class: `item${open ? " on" : ""}${j.pinned ? " pinned" : ""}${unread ? " unread" : ""}${j.parent ? " child" : ""}`, role: "button", tabindex: "0",
       title: j.title, onclick: () => openJob(j.id), onkeydown: (e) => { if (e.key === "Enter") openJob(j.id); } },
       el("span", { class: `dot ${j.status}` }), el("span", { class: "t" }, cleanTitle(j.title), codexTag),
       el("span", { class: "acts" },
@@ -866,8 +874,10 @@ async function produceScenario(s) {
 
 function syncControls() {
   const running = !!(S.job && S.job.status === "running");
-  $("#stopBtn").hidden = !running;
-  $("#sendBtn").disabled = false;
+  const waiting = !!(S.job && S.job.status === "waiting");
+  $("#stopBtn").hidden = !running && !waiting;
+  $("#stopBtn").textContent = waiting ? "Sıradan çıkar" : "Durdur";
+  $("#sendBtn").disabled = waiting;
   $("#sendLabel").textContent = running ? "Sıraya ekle" : "Gönder";
   $("#sendBtn").title = !running ? "Enter ile gönder · Shift+Enter yeni satır"
     : S.job.engine === "codex" ? "Çalışan adım bitince gönderilir (Enter)" : "Claude bir sonraki adımda alır (Enter)";
@@ -1046,7 +1056,7 @@ function render(ev) {
       return;
     case "outputs": {  // the previews of a choice are already on its cards
       const files = ev.files.filter((f) => !(t.choicePaths && t.choicePaths.has(f.path)));
-      if (files.length) t.root.append(outputs(files));
+      if (files.length) t.root.append(outputs(files, ev.turn));
       break;
     }
     case "error": t.root.append(el("div", { class: "err", text: ev.text })); break;
@@ -1122,22 +1132,30 @@ function seenNow(job) {
 }
 
 function reveal(path) { post("/api/reveal", { path }).catch((e) => toast(e.message)); }
-function outputs(files) {
+function outputs(files, turnIndex) {
   const wrap = el("div", { style: "display:grid;gap:10px" });
   const isMedia = (f) => ["video", "image", "audio"].includes(f.kind);
   const visual = files.filter(isMedia), docs = files.filter((f) => !isMedia(f));
   if (visual.length) {
     const g = el("div", { class: "outs" });
     for (const f of visual) {
-      const url = media(f.path);
+      const own = f.snap && f.kept !== false;
+      const old = own && f.current === false;
+      const url = media(own ? f.snap : f.path);
       let body;
       if (f.kind === "video") body = el("video", { src: url, controls: true, preload: "metadata", playsinline: true, onloadedmetadata: toBottom });
       else if (f.kind === "audio") body = el("audio", { src: url, controls: true });
       else body = el("img", { src: url, alt: base(f.path), onload: toBottom, onclick: () => openLight(url) });
+      const tag = own ? el("span", { class: `ver${old ? " old" : ""}`, text: `Sürüm ${f.v}${old ? " · eski" : ""}`,
+        title: old ? "Bu kartın kendi kopyası; video o günden beri yeniden derlendi" : "Bu kartın kendi kopyası" }) : null;
+      const tryBtn = own && S.versions ? el("button", { class: "rv", type: "button", text: "Buradan dene", "aria-haspopup": "true",
+        title: "Bu sürümden farklı senaryolar dene (sırayla)", onclick: (e) => openBranch(e.currentTarget, turnIndex, f) }) : null;
+      const finder = el("button", { class: "rv", type: "button", text: "Finder", title: "Finder'da göster", onclick: () => reveal(own ? f.snap : f.path) });
+      if (tryBtn) finder.style.marginLeft = "12px";
       const tile = el("div", { class: `tile${f.kind === "video" ? " wide" : ""}`, title: f.path }, body,
-        el("div", { class: "row" }, el("a", { href: url, target: "_blank", rel: "noopener", text: base(f.path) }),
-          el("button", { class: "rv", type: "button", text: "Finder", title: "Finder'da göster", onclick: () => reveal(f.path) })));
-      if (f.kind === "video") tile.append(publishRow(f.path), timelineFor(body, f.path));
+        el("div", { class: "row" }, tag, el("a", { href: url, target: "_blank", rel: "noopener", text: base(f.path) }),
+          tryBtn, finder));
+      if (f.kind === "video") tile.append(...(old ? [] : [publishRow(f.path)]), timelineFor(body, own ? f.snap : f.path));
       g.append(tile);
     }
     wrap.append(g);
@@ -1149,6 +1167,46 @@ function outputs(files) {
   }
   return wrap;
 }
+// Trial branches: each line becomes its own job on a copy of this version's project; the server
+// runs them one at a time, after whatever is running (renders included).
+function openBranch(anchor, turnIndex, f) {
+  const pop = $("#branchPop"), box = $("#branchText");
+  const max = S.maxScenarios || 5;
+  $("#branchTitle").textContent = `Sürüm ${f.v} üzerinden dene`;
+  $("#branchHint").textContent = `En fazla ${max} deneme. Her biri tam bir derleme yapar ve sırayla çalışır; ana kurguya ve ana videoya dokunmaz.`;
+  box.value = "";
+  $("#branchNo").onclick = closePop;
+  $("#branchYes").onclick = async () => {
+    const lines = box.value.split("\n").map((x) => x.trim()).filter(Boolean);
+    if (!lines.length) return box.focus();
+    if (lines.length > max) return toast(`En fazla ${max} deneme`);
+    try {
+      const r = await post(`/api/jobs/${S.job.id}/branch`, { turn: turnIndex, snap: f.snap, scenarios: lines });
+      closePop();
+      toast(`${r.ids.length} deneme sıraya eklendi`);
+      refreshJobs().catch(() => {});
+    } catch (e) { toast(e.message); }
+  };
+  showPop(pop, anchor);
+  box.focus();
+}
+$("#versionsOn").onchange = (e) => {
+  const cb = e.target;
+  if (!cb.checked) return setVersions(false);
+  cb.checked = false;
+  $("#versionsYes").onclick = () => { closePop(); setVersions(true); };
+  $("#versionsNo").onclick = closePop;
+  showPop($("#versionsPop"), cb);
+};
+async function setVersions(on) {
+  try {
+    const r = await post("/api/settings", { versions: on });
+    S.versions = !!r.versions; $("#versionsOn").checked = S.versions;
+    toast(S.versions ? "Sürümler açık: yeni derlemeler saklanır" : "Sürümler kapalı");
+    if (S.job) openJob(S.job.id);
+  } catch (err) { toast(err.message); }
+}
+
 /* ------------------------------------------------------------------ publishing (Shorts, Reels, TikTok) */
 // No platform API: the package (<video>.yayin.json, docs/yayin.md) is written by Claude; here each
 // platform's text gets a Copy button, the cover is shown, the upload page opens, the person posts.
@@ -1501,6 +1559,8 @@ async function loadStatus() {
     if (S.job) syncJobEffort();
     fillSelect($("#retention"), (st.retention_choices || [0]).map((d) => ({ id: String(d), label: RETENTION_LABEL(d) })), String(st.retention_days || 0));
     fillSelect($("#cleanDays"), (st.clean_choices || [0]).map((d) => ({ id: String(d), label: CLEAN_LABEL(d) })), String(st.clean_days || 0));
+    S.versions = !!st.versions; S.maxScenarios = st.max_scenarios || 5;
+    $("#versionsOn").checked = S.versions;
     loadDisk();
   } catch { h.className = "health bad"; h.title = "Sunucuya ulaşılamıyor"; }
 }

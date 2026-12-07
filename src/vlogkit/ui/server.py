@@ -27,7 +27,7 @@ from urllib.parse import parse_qs, quote, urlparse
 
 from vlogkit import __version__, disk, prompts
 from vlogkit.config import BUILD_DIR, RELEASE, REPO_ROOT, VLOGS_ROOT, tools
-from vlogkit.ui import codex, history, notify
+from vlogkit.ui import codex, history, notify, versions
 from vlogkit.ui.runner import (
     DEFAULT_EFFORT,
     DEFAULT_MODEL,
@@ -351,8 +351,8 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
             self._json({"error": msg}, status)
 
         def _body(self) -> dict:
-            n = int(self.headers.get("Content-Length") or 0)
-            return json.loads(self.rfile.read(n) or b"{}") if n else {}
+            raw = getattr(self, "_raw", b"")
+            return json.loads(raw) if raw else {}
 
         def _host_ok(self) -> bool:
             host = (self.headers.get("Host") or "").lower()
@@ -391,6 +391,8 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
             self._route("GET")
 
         def do_POST(self):
+            n = int(self.headers.get("Content-Length") or 0)
+            self._raw = self.rfile.read(n) if n else b""
             self._route("POST")
 
         def do_PUT(self):
@@ -493,6 +495,8 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                             "retention_choices": list(history.RETENTION_DAYS),
                             "clean_days": store.clean_days,
                             "clean_choices": list(disk.CLEAN_DAYS),
+                            "versions": store.versions_on,
+                            "max_scenarios": versions.MAX_SCENARIOS,
                             "efforts": list(EFFORTS),
                             "default_effort": DEFAULT_EFFORT,
                         }
@@ -721,7 +725,24 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                 case ("GET", ["jobs", jid]):
                     from dataclasses import asdict
 
-                    return self._json(asdict(store.jobs[jid]))
+                    data = asdict(store.jobs[jid])
+                    for e in data["events"]:
+                        if e.get("kind") == "outputs":
+                            for f in e["files"]:
+                                if f.get("snap"):
+                                    f["current"] = versions.current(f)
+                                    f["kept"] = Path(f["snap"]).is_file()
+                    return self._json(data)
+                case ("POST", ["jobs", jid, "branch"]):
+                    app.not_upgrading()
+                    b = self._body()
+                    made = store.branch(
+                        store.jobs[jid],
+                        int(b.get("turn", -1)),
+                        str(b.get("snap") or ""),
+                        [str(x) for x in b.get("scenarios") or []],
+                    )
+                    return self._json({"ids": [j.id for j in made]})
                 case ("POST", ["jobs", jid, "send"]):
                     app.not_upgrading()
                     b = self._body()
@@ -765,8 +786,14 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                         store.cleanup()
                     if "clean_days" in b:
                         store.set_clean_days(int(b["clean_days"]))
+                    if "versions" in b:
+                        store.set_versions(bool(b["versions"]))
                     return self._json(
-                        {"retention_days": store.retention_days, "clean_days": store.clean_days}
+                        {
+                            "retention_days": store.retention_days,
+                            "clean_days": store.clean_days,
+                            "versions": store.versions_on,
+                        }
                     )
                 case ("GET", ["disk"]):
                     return self._json(self._disk())

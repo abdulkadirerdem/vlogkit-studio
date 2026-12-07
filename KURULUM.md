@@ -51,6 +51,15 @@ Windows'ta bugün Stüdyo ve 3B animasyon işleri çalışır. Ham çekim analiz
 - Kurgu bitince video Stüdyo'da oynar. Altındaki plan şeridinden bir anı seçip yorum yaz; düzeltmeyi ajan yapar.
 - Kullanılan müziklerin lisansı videonun yanındaki `.lisans.md` dosyasında ve sağ üstteki **Lisanslar** kartında. Platform telif talebi gönderirse oradaki itiraz metnini kullan.
 
+## İsteğe bağlı: sürümler ve denemeler
+
+Sol alttaki **Ayarlar** > **Depolama** > **Sürümler ve denemeler**. Varsayılan kapalı. Açıkken:
+
+- Her sohbet kartı kendi videosunu oynatır. Video sonradan yeniden derlenirse eski kartlar değişmez, "Sürüm N · eski" yazar.
+- Bir videonun altındaki **Buradan dene** ile aynı sürümden farklı senaryolar yazarsın (her satır bir deneme, en fazla 5). Her biri ana işin altında ayrı bir sohbet olur, projenin kopyasında çalışır ve ana videoya dokunmaz.
+- Denemeler **sırayla** çalışır: her biri tam bir derleme yapar, Mac'i yormamak için önceki işler ve 3B render'lar bitmeden sıradaki başlamaz. Bekleyen bir denemeyi **Sıradan çıkar** ile iptal edebilirsin.
+- Disk: kısa bir video için sürüm başına ~30 MB, uzun 4K videoda birkaç GB. Sohbeti silince sürümleri de silinir.
+
 ## İsteğe bağlı: yerel video modeli
 
 Sol alttaki **Ayarlar** > **Yerel model**. Ham çekimi parça parça izleyip ajanın doğru anı bulmasına yardım eder; kurulu olmasa da her şey çalışır. Mac'inin belleğine uymayan model kurulamaz; uygun olanın yanında **önerilen** yazar:
