@@ -10,6 +10,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Sürümleme: [SemVer](h
 
 ### Düzeltildi
 - Stüdyo sunucusu bağlantıyı açık tuttuğu için (HTTP/1.1) gövdesi okunmayan POST istekleri (Durdur, Sil, Sabitle…) aynı bağlantıdaki bir sonraki isteği bozuyordu (`501 Unsupported method ('{}GET')`). POST gövdesi artık her zaman baştan okunuyor.
+- Stüdyoda ajanın arka planda başlattığı işler (ör. `vlogkit ask` ile uzun Qwen taraması) tur bitince ölüyordu: cevaptan sonra girdi kapatılınca `claude -p` arka plan işlerini durduruyordu. Artık arka planda iş sürdükçe oturum açık kalır, iş bitince ajan kendiliğinden devam eder.
+- Aynı sürümden ikinci kez "Buradan dene" yapınca denemelerin adı yine "Deneme 1"den başlıyordu; numara artık o işin önceki denemelerinden devam eder.
 
 ## [0.23.0] - 2026-11-08
 

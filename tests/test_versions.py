@@ -127,3 +127,34 @@ def test_delete_removes_unshared_versions(env, monkeypatch):
     assert snap.exists()
     store.delete(parent)
     assert not snap.exists()
+
+
+def test_branch_titles_continue_numbering(env, monkeypatch):
+    v = _video(env)
+    _project(env, v)
+    store = _store(env, monkeypatch, [])
+    store.set_versions(True)
+    parent, f = _parent(store, v)
+    first = store.branch(parent, 0, f["snap"], ["a", "b"])
+    later = store.branch(parent, 0, f["snap"], ["c"])
+    assert [j.title.split(" · ")[0] for j in first + later] == ["Deneme 1", "Deneme 2", "Deneme 3"]
+
+
+class _Stdin:
+    closed = False
+
+    def close(self):
+        self.closed = True
+
+
+def test_input_stays_open_while_background_tasks_run(env, monkeypatch):
+    store = _store(env, monkeypatch, [])
+    job = store.create("Qwen", None, "acceptEdits", None)
+    stdin = _Stdin()
+    store.live[job.id] = stdin
+    store.background[job.id] = 1
+    store._close_input(job)
+    assert not stdin.closed and store.live[job.id] is stdin
+    store.background[job.id] = 0
+    store._close_input(job)
+    assert stdin.closed and job.id not in store.live
