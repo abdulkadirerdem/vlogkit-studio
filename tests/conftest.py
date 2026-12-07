@@ -1,6 +1,14 @@
+import os
+
 import pytest
 
 from vlogkit.config import tools
+
+# Typer colours its help and errors when GITHUB_ACTIONS, FORCE_COLOR or PY_COLORS is set (read
+# once, when Typer is imported; nothing above imports it). The colour codes split the words the
+# CLI tests look for, so the suite runs uncoloured everywhere.
+for _var in ("GITHUB_ACTIONS", "FORCE_COLOR", "PY_COLORS"):
+    os.environ.pop(_var, None)
 
 
 def pytest_collection_modifyitems(config, items):

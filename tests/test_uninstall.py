@@ -26,7 +26,9 @@ def copy(tmp_path, monkeypatch):
     return home
 
 
-def test_the_script_backs_up_then_removes_only_the_copy(copy, tmp_path):
+def test_the_script_backs_up_then_removes_only_the_copy(copy, tmp_path, monkeypatch):
+    monkeypatch.setattr(uninstall, "_brew", lambda: "/opt/homebrew/bin/brew")
+    monkeypatch.setattr(uninstall, "_found", lambda: set())  # setup installed every package
     backup = tmp_path / "yt-vlogs" / "vlogkit-yedek-x"
     text = uninstall.script("app", backup)
     lines = text.splitlines()
@@ -38,7 +40,11 @@ def test_the_script_backs_up_then_removes_only_the_copy(copy, tmp_path):
     assert any(ln.startswith("set -e") for ln in lines[:4])  # a failed backup stops it all
     assert "brew" not in text and "whisper" not in text  # the app only
     full = uninstall.script("all", backup)
-    assert "uninstall ffmpeg-full whisper-cpp aubio terminal-notifier" in full or "brew" not in full
+    assert "brew uninstall ffmpeg-full whisper-cpp aubio terminal-notifier " in full
+    monkeypatch.setattr(uninstall, "_found", lambda: {"terminal-notifier"})  # the Mac had it
+    kept = uninstall.script("all", backup)
+    assert "brew uninstall ffmpeg-full whisper-cpp aubio >" in kept
+    assert "terminal-notifier" not in kept
     assert "tool uninstall mlx-vlm" in full
     with pytest.raises(ValueError):
         uninstall.script("hepsi", backup)
