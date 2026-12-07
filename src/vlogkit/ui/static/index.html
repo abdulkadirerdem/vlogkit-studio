@@ -145,6 +145,10 @@
           <small class="hint" id="diskInfo">Derlemenin base.mov gibi büyük ara dosyaları. Teslim videosu kalır; varyant yeniden derlenince geri gelir.</small>
           <button class="pop-btn" id="cleanBtn" type="button" hidden></button>
         </div>
+        <div class="field">Sürümler ve denemeler
+          <label class="check"><input type="checkbox" id="versionsOn" aria-haspopup="true"> Her videonun sürümünü sakla, bir sürümden deneme aç</label>
+          <small class="hint">Kapalıyken Stüdyo eskisi gibi çalışır: yeniden derlenen video eski kartlarda da yenisiyle değişir. Açıkken her kart kendi sürümünü oynatır, "Buradan dene" ile aynı sürümden farklı senaryolar sırayla denenir.</small>
+        </div>
       </section>
       <section class="pane" data-pane="about" hidden>
         <div class="about">
@@ -191,6 +195,23 @@
   <div class="pop-row">
     <button class="pop-btn" id="confirmNo" type="button">Vazgeç</button>
     <button class="pop-btn danger" id="confirmYes" type="button">Sil</button>
+  </div>
+</div>
+<div class="pop confirm wide" id="versionsPop" role="dialog" aria-labelledby="versionsText" hidden>
+  <p id="versionsText">Sürümler ve denemeler açılsın mı?</p>
+  <small class="hint">Her derlenen videonun bir kopyası saklanır: kısa bir video için sürüm başına ~30 MB, uzun 4K videoda birkaç GB. Her deneme tam bir derleme yapar ve Mac'i tam yükte çalıştırır; bu yüzden denemeler aynı anda değil, sırayla, önceki işler ve render'lar bitince başlar. Sohbet silinince sürümleri de silinir.</small>
+  <div class="pop-row">
+    <button class="pop-btn" id="versionsNo" type="button">Vazgeç</button>
+    <button class="pop-btn primary" id="versionsYes" type="button">Aç</button>
+  </div>
+</div>
+<div class="pop confirm wide" id="branchPop" role="dialog" aria-labelledby="branchTitle" hidden>
+  <p id="branchTitle">Bu sürümden dene</p>
+  <textarea id="branchText" rows="4" placeholder="Her satır ayrı bir deneme. Ör.:&#10;Daha hızlı kesim, müzik yok&#10;Kanca başlığı sonda"></textarea>
+  <small class="hint" id="branchHint"></small>
+  <div class="pop-row">
+    <button class="pop-btn" id="branchNo" type="button">Vazgeç</button>
+    <button class="pop-btn primary" id="branchYes" type="button">Sıraya ekle</button>
   </div>
 </div>
 <div class="drop" id="drop" hidden><div>Videoyu ya da klasörü bırak</div></div>

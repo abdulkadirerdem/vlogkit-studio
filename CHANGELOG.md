@@ -6,6 +6,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Sürümleme: [SemVer](h
 
 ### Eklendi
 - **vlogkit Stüdyo artık Uygulamalar'da (macOS):** kurulum ve `vlogkit shortcut` uygulamayı masaüstüne ek olarak `~/Applications`'a da koyar (şifre istemez). ⌘ + boşluk ile "vlogkit" yazınca açılır; Launchpad'de ve Finder'ın Uygulamalar listesinde görünür, Dock'a sabitlenebilir. Uygulama Launch Services ve Spotlight'a hemen kaydedilir ve bir paket kimliği (`com.vlogkit.studio`) taşır; böylece Raycast ve Alfred gibi başlatıcılarda da çıkar. Güncelleme masaüstündeki uygulamayı yenilerken Uygulamalar'a da ekler; kaldırma ikisini de çöpe atar. `--dest KLASÖR` tek bir yere kurar.
+- **Sürümler ve denemeler (isteğe bağlı, Ayarlar > Depolama):** varsayılan kapalı; açarken disk ve yük uyarısı çıkar. Açıkken her turun videosu o anki haliyle saklanır (APFS klonu: video yeniden derlenene kadar ek yer tutmaz) ve sohbet kartı kendi sürümünü oynatır; eskiden aynı projeyi yeniden derlemek bütün eski kartlardaki videoyu da değiştiriyordu. Kartta "Sürüm N" (yeniden derlendiyse "eski") yazar. **Buradan dene:** bir sürümden en fazla 5 senaryo (her satır bir deneme); her deneme o sürümün proje kopyasında (`projects/<proje>-denemeN`, çıktı adı `-denemeN` ekiyle) ayrı bir sohbet olarak çalışır, ana kurguya ve ana videoya dokunmaz. Denemeler kenar çubuğunda ana işin altında listelenir ve **sırayla** çalışır: çalışan bir iş ya da süren bir 3B render varken sıradaki başlamaz. "Sıradan çıkar" bekleyen denemeyi iptal eder. Sohbet silinince yalnız ona ait sürümler silinir.
+
+### Düzeltildi
+- Stüdyo sunucusu bağlantıyı açık tuttuğu için (HTTP/1.1) gövdesi okunmayan POST istekleri (Durdur, Sil, Sabitle…) aynı bağlantıdaki bir sonraki isteği bozuyordu (`501 Unsupported method ('{}GET')`). POST gövdesi artık her zaman baştan okunuyor.
 
 ## [0.23.0] - 2026-11-08
 

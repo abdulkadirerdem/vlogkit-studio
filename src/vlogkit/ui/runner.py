@@ -29,7 +29,7 @@ from typing import Any
 
 from vlogkit import disk
 from vlogkit.config import BUILD_DIR, RELEASE, REPO_ROOT, VLOGS_ROOT, tools
-from vlogkit.ui import codex, history
+from vlogkit.ui import codex, history, versions
 
 ENGINES = ("claude", "codex")
 PERMISSION_MODES = ("acceptEdits", "auto", "dontAsk", "bypassPermissions")
@@ -388,13 +388,15 @@ class Job:
     effort: str | None = None
     extra_dirs: list[str] = field(default_factory=list)
     session_id: str | None = None
-    status: str = "idle"  # running | done | error | stopped | interrupted
+    status: str = "idle"  # running | waiting | done | error | stopped | interrupted
     pinned: bool = False  # never removed by the retention rule
     queue: list[dict] = field(default_factory=list)  # {"text", "files"} sent while running
     # turns dropped by editing an earlier message: {"at", "ts", "turns": [Turn as dict]}
     branches: list[dict] = field(default_factory=list)
     turns: list[Turn] = field(default_factory=list)
     events: list[dict] = field(default_factory=list)
+    parent: dict | None = None
+    pending: dict | None = None
 
     def summary(self) -> dict:
         return {
@@ -408,6 +410,7 @@ class Job:
             "turns": len(self.turns),
             "cost_usd": sum(t.cost_usd or 0 for t in self.turns),
             "queued": len(self.queue),
+            "parent": (self.parent or {}).get("job"),
             # latest activity: a new message or an answer moves the chat to the top
             "updated": max(
                 [
@@ -566,6 +569,7 @@ class JobStore:
             set()
         )  # stop requested; final status is set when the process exits
         self.cond = threading.Condition()
+        self._retry: threading.Timer | None = None
         for f in sorted(self.root.glob("*.json")):
             try:
                 d = json.loads(f.read_text())
@@ -579,6 +583,7 @@ class JobStore:
                 self.jobs[job.id] = job
             except Exception:  # a corrupt file must not break the UI
                 continue
+        self._schedule()
 
     # ---- persistence / events
     def save(self, job: Job) -> None:
@@ -631,8 +636,91 @@ class JobStore:
             raise ValueError(f"ara dosya süresi: {days}")
         self._set("clean_days", days)
 
+    @property
+    def versions_on(self) -> bool:
+        return bool(self._setting("versions"))
+
+    def set_versions(self, on: bool) -> None:
+        self._set("versions", int(bool(on)))
+
     def busy(self) -> bool:
         return any(j.status == "running" for j in self.jobs.values())
+
+    def branch(self, parent: Job, turn: int, snap: str, scenarios: Sequence[str]) -> list[Job]:
+        if not self.versions_on:
+            raise RuntimeError("sürümler kapalı: Ayarlar > Depolama > Sürümler")
+        scenarios = [s.strip() for s in scenarios if s.strip()]
+        if not scenarios:
+            raise ValueError("senaryo boş")
+        if len(scenarios) > versions.MAX_SCENARIOS:
+            raise ValueError(f"en fazla {versions.MAX_SCENARIOS} senaryo")
+        f = next(
+            (
+                x
+                for e in parent.events
+                if e.get("kind") == "outputs" and e.get("turn") == turn
+                for x in e["files"]
+                if x.get("snap") == snap
+            ),
+            None,
+        )
+        if f is None or not Path(snap).is_file():
+            raise FileNotFoundError(f"sürüm bulunamadı: {snap}")
+        made = []
+        for k, scenario in enumerate(scenarios, 1):
+            fork = versions.fork_project(f)
+            job = self.create(
+                f"Deneme {k} · {scenario[:60]}",
+                parent.video,
+                parent.permission_mode,
+                parent.model,
+                parent.effort,
+                parent.engine,
+            )
+            job.extra_dirs = list(dict.fromkeys(job.extra_dirs + parent.extra_dirs))
+            job.parent = {"job": parent.id, "turn": turn, "v": f.get("v"), "snap": snap}
+            agent = versions.branch_prompt(
+                parent.title, parent.turns[: turn + 1], f, fork, scenario
+            )
+            job.pending = {"text": scenario, "agent": agent}
+            job.status = "waiting"
+            self.emit(
+                job,
+                {
+                    "kind": "system",
+                    "text": f"Sürüm {f.get('v')} üzerinden deneme. Sırada: denemeler tek tek "
+                    "çalışır, önceki işler ve render'lar bitince başlar.",
+                },
+            )
+            self.save(job)
+            made.append(job)
+        self._schedule()
+        return made
+
+    def _retry_schedule(self) -> None:
+        with self.cond:
+            self._retry = None
+        self._schedule()
+
+    def _schedule(self) -> None:
+        from vlogkit.scene3d import detach
+
+        with self.cond:
+            waiting = sorted(
+                (j for j in self.jobs.values() if j.status == "waiting" and j.pending),
+                key=lambda j: j.created,
+            )
+            if not waiting:
+                return
+            if self.busy() or detach.any_running():
+                if self._retry is None:
+                    self._retry = threading.Timer(30, self._retry_schedule)
+                    self._retry.daemon = True
+                    self._retry.start()
+                return
+            job = waiting[0]
+            pending, job.pending = job.pending, None
+            self._start(job, pending["text"], agent_prompt=pending["agent"])
 
     def pin(self, job: Job, on: bool) -> None:
         job.pinned = on
@@ -645,6 +733,9 @@ class JobStore:
         note = history.write_note(job)
         (self.root / f"{job.id}.json").unlink(missing_ok=True)
         self.jobs.pop(job.id, None)
+        others = set().union(*(versions.snaps_of(j) for j in self.jobs.values()))
+        with contextlib.suppress(OSError):
+            versions.remove(versions.snaps_of(job) - others)
         return note
 
     def cleanup(self, now: float | None = None) -> list[str]:
@@ -713,6 +804,8 @@ class JobStore:
         # a file from a new folder needs --add-dir, which only a new run gets: queue it
         new_dir = len(job.extra_dirs) > known
         with self.cond:
+            if job.status == "waiting":
+                raise RuntimeError("deneme sırada: başlayınca yazabilirsin")
             if job.status == "running":
                 item = {"text": prompt, "files": files}
                 stdin = None if new_dir else self.live.get(job.id)
@@ -849,6 +942,13 @@ class JobStore:
         return True
 
     def stop(self, job: Job) -> None:
+        with self.cond:
+            if job.status == "waiting":
+                job.pending = None
+                job.status = "stopped"
+                self.emit(job, {"kind": "status", "status": "stopped"})
+                self.save(job)
+                return
         proc = self.procs.get(job.id)
         if proc and proc.poll() is None:
             self.stopping.add(job.id)
@@ -1006,6 +1106,8 @@ class JobStore:
                 self.emit(job, ev)
                 if ev["kind"] == "result":
                     files = find_outputs(ev["text"], [Path(d) for d in job.extra_dirs])
+                    if files and self.versions_on:
+                        self._snapshot(job, files)
                     if files:
                         self.emit(job, {"kind": "outputs", "files": files})
                     answered = True
@@ -1030,6 +1132,15 @@ class JobStore:
             self._finish(job, turn, ok=False, error=tail)
         else:
             self._finish(job, turn, ok=bool(turn.ok))
+
+    def _snapshot(self, job: Job, files: list[dict]) -> None:
+        for f in files:
+            if f["kind"] != "video":
+                continue
+            try:
+                f.update(versions.snapshot(Path(f["path"])))
+            except OSError as e:
+                self.emit(job, {"kind": "system", "text": f"Sürüm alınamadı: {e}"})
 
     def _finish(
         self, job: Job, turn: Turn, ok: bool, error: str | None = None, status: str | None = None
@@ -1065,3 +1176,4 @@ class JobStore:
         if self.on_finish and job.status in ("done", "error"):
             with contextlib.suppress(Exception):  # a notification must never break the job
                 self.on_finish(job)
+        self._schedule()

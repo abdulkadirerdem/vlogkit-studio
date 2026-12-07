@@ -39,6 +39,7 @@ Gerekenler:
 - Altyazı, kanca başlığı, renk, ses seviyesi, müzik ve efekt ekler, teslimden önce kendi kurgusunu denetler.
 - Telifsiz müzik adaylarını sahnenin altında dinletir; seçimi sen yaparsın.
 - Videonun altındaki plan şeridinden bir anı seçip yorum yazarsın, düzeltmeyi ajan yapar.
+- **Sürümler ve denemeler (isteğe bağlı):** her sohbet kartı kendi sürümünü oynatır; bir sürümden farklı senaryoları sırayla deneyip karşılaştırırsın, ana kurgu bozulmaz.
 - Her videonun yanına kullandığı müziklerin lisansını ve telif itiraz metnini koyar.
 - **3B animasyon ("Peki ya...?" videoları):** konuyu yazarsın; ajan hesabı yapar, senaryoyu yazar, Blender'da gerçekçi iskeletli karakterlerle sahneleri kurar, kanalın tek Türkçe sesiyle (yerel, ücretsiz) seslendirir, sayaç ve altyazıyla dikey video çıkarır. Çekim gerekmez.
 - **Senaryolar:** Claude viral olabilecek "Peki ya?" fikirlerini araştırır, beş ölçütle puanlar ve sahne sahne yazar; Stüdyo'daki Senaryolar sayfasından birini seçersin, video o senaryodan üretilir.

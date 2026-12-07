@@ -127,7 +127,7 @@ def branch_context(turns, prompt: str, changed: list[str]) -> str:
 
 
 def expired(job, days: int, now: float | None = None) -> bool:
-    if not days or getattr(job, "pinned", False) or job.status == "running":
+    if not days or getattr(job, "pinned", False) or job.status in ("running", "waiting"):
         return False
     last = job.turns[-1] if job.turns else None
     updated = (last.ended or last.started) if last else job.created

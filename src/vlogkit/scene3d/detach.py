@@ -52,6 +52,15 @@ def _alive(pid: int) -> bool:
     return True
 
 
+def any_running() -> bool:
+    for f in BUILD_DIR.glob("*/*/render.json"):
+        with contextlib.suppress(OSError, ValueError):
+            st = json.loads(f.read_text())
+            if st.get("status") == "running" and _alive(int(st.get("pid", 0))):
+                return True
+    return False
+
+
 def start(project: str, variant: str = "v1", steps: list[str] | None = None) -> dict:
     """Start the build detached; refuse if one is already running for this project."""
     st = read(project, variant)
