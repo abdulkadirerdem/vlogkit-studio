@@ -19,7 +19,7 @@ Terminal'i aç (⌘ + boşluk, "Terminal" yaz), bu satırı yapıştır ve Enter
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/abdulkadirerdem/vlogkit-studio/main/install.sh)"
 ```
 
-Bu satır yalnız Stüdyo'yu kurar (~150 MB, bir iki dakika, şifre sormaz) ve tarayıcıda açar. Video araçları, konuşma modeli, müzik kütüphanesi ve yapay zekâ ajanı Stüdyo'nun kurulum ekranından, boyutları görünerek tek tıkla kurulur. Adım adım anlatım: **[KURULUM.md](KURULUM.md)**.
+Bu satır yalnız Stüdyo'yu kurar (~150 MB, bir iki dakika, şifre sormaz) ve tarayıcıda açar. **vlogkit Stüdyo** masaüstüne ve Uygulamalar klasörüne eklenir: sonraki seferlerde ⌘ + boşluk ile "vlogkit" yazman yeter. Video araçları, konuşma modeli, müzik kütüphanesi ve yapay zekâ ajanı Stüdyo'nun kurulum ekranından, boyutları görünerek tek tıkla kurulur. Adım adım anlatım: **[KURULUM.md](KURULUM.md)**.
 
 **Windows 10 / 11:** PowerShell'i aç (Başlat > "PowerShell"), bu satırı yapıştır ve Enter'a bas:
 

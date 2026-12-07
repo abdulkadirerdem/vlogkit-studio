@@ -15,7 +15,7 @@
    /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/abdulkadirerdem/vlogkit-studio/main/install.sh)"
    ```
 
-Bu adım yalnız Stüdyo'yu kurar (vlogkit, Python ortamı ve uv), masaüstüne **vlogkit Stüdyo** uygulamasını koyar ve Stüdyo'yu tarayıcıda açar. Şifre sormaz.
+Bu adım yalnız Stüdyo'yu kurar (vlogkit, Python ortamı ve uv), **vlogkit Stüdyo** uygulamasını masaüstüne ve Uygulamalar klasörüne (`~/Applications`) koyar ve Stüdyo'yu tarayıcıda açar. Şifre sormaz.
 
 ## 2. Kurulum ekranından kalanları kur
 
@@ -30,7 +30,7 @@ Stüdyo ilk açıldığında kurulum ekranı çıkar. Her satırda ne olduğu ve
 | Yapay zekâ ajanı: Claude Code ya da Codex | ~0,2 GB | **Kur**, sonra **Giriş yap**: Terminal ve tarayıcı açılır, hesabınla onayla |
 | İsteğe bağlı, 3B animasyon için: Blender, 3B kütüphane, Türkçe ses modeli | ~1 GB + 0,61 GB + 5 GB | **Kur** / **İndir** (Homebrew ile Blender) |
 
-İlk satırdan sonra **Hepsini kur** kalanları sırayla kurar. Mac'te zaten olan araçlar (ör. ffmpeg-full, whisper) ve Hugging Face'ten indirilmiş konuşma modeli "Kurulu" görünür, yeniden kurulmaz; yalnız eksikler kurulur. Hepsi bitince ekran "Hazır" der. Sonraki seferlerde masaüstündeki **vlogkit Stüdyo**'ya çift tıklaman yeter.
+İlk satırdan sonra **Hepsini kur** kalanları sırayla kurar. Mac'te zaten olan araçlar (ör. ffmpeg-full, whisper) ve Hugging Face'ten indirilmiş konuşma modeli "Kurulu" görünür, yeniden kurulmaz; yalnız eksikler kurulur. Hepsi bitince ekran "Hazır" der. Sonraki seferlerde ⌘ + boşluk ile "vlogkit" yazıp Enter'a basman ya da masaüstündeki **vlogkit Stüdyo**'ya çift tıklaman yeter. Uygulama Launchpad'de ve Finder'ın Uygulamalar listesinde de görünür; Dock'a sürükleyip sabitleyebilirsin.
 
 ## Windows
 
@@ -69,7 +69,8 @@ Stüdyo açıkken saatte bir yeni sürüme bakar; çıkınca sol altta **Güncel
 
 - **Stüdyo açılmıyor:** Terminal'de `cd ~/yt-vlogs/vlogkit && uv run vlogkit open`. Günlük: `~/yt-vlogs/vlogkit/build/ui/server.log`.
 - **Neyin eksik olduğunu gör:** `cd ~/yt-vlogs/vlogkit && uv run vlogkit doctor`.
-- **Masaüstü uygulaması eski ikonla duruyor ya da yenilenemedi:** macOS onu korur; çöpe at ve kurulum satırını tekrar çalıştır.
+- **Uygulama eski ikonla duruyor ya da yenilenemedi:** macOS onu korur; masaüstündekini ve `~/Applications`'takini çöpe at, kurulum satırını tekrar çalıştır.
+- **Spotlight'ta çıkmıyor (eski kurulum):** `cd ~/yt-vlogs/vlogkit && uv run vlogkit shortcut` uygulamayı Uygulamalar klasörüne de ekler.
 - **Bir adım yarıda kaldı:** Kurulum ekranında aynı düğmeye tekrar bas; ilk satır için kurulum komutunu tekrar çalıştırmak da güvenli.
 - **Disk doluyor:** **Ayarlar** > **Depolama** > Ara dosyalar eski derlemelerin büyük ara dosyalarını siler; teslim videoların kalır.
 
@@ -77,7 +78,7 @@ Stüdyo açıkken saatte bir yeni sürüme bakar; çıkınca sol altta **Güncel
 
 **Ayarlar** > **Sürüm ve kaldırma**:
 
-- **Uygulamayı kaldır:** vlogkit'i ve masaüstü uygulamasını siler.
+- **Uygulamayı kaldır:** vlogkit'i, masaüstündeki ve Uygulamalar'daki uygulamayı siler.
 - **Uygulamayı ve kurulan paketleri kaldır:** ayrıca vlogkit'in kurduğu video araçlarını, konuşma modelini ve yerel video modellerini siler. vlogkit'ten önce Mac'te olanlar kalır.
 
 Önce silinecekler boyutlarıyla listelenir. Videoların ve teslim dosyaların kalır; projelerin ve iş geçmişin `~/yt-vlogs/vlogkit-yedek-<tarih>` klasörüne yedeklenir. Homebrew, Apple geliştirici araçları ve Claude Code / Codex başka uygulamalar da kullanabileceği için kalır.

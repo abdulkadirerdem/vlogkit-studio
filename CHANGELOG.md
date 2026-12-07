@@ -2,6 +2,11 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/). Sürümleme: [SemVer](https://semver.org/).
 
+## [Yayınlanmadı]
+
+### Eklendi
+- **vlogkit Stüdyo artık Uygulamalar'da (macOS):** kurulum ve `vlogkit shortcut` uygulamayı masaüstüne ek olarak `~/Applications`'a da koyar (şifre istemez). ⌘ + boşluk ile "vlogkit" yazınca açılır; Launchpad'de ve Finder'ın Uygulamalar listesinde görünür, Dock'a sabitlenebilir. Uygulama Launch Services ve Spotlight'a hemen kaydedilir. Güncelleme masaüstündeki uygulamayı yenilerken Uygulamalar'a da ekler; kaldırma ikisini de çöpe atar. `--dest KLASÖR` tek bir yere kurar.
+
 ## [0.23.0] - 2026-11-08
 
 ### Eklendi

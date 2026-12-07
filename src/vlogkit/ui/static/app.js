@@ -1507,7 +1507,7 @@ async function loadStatus() {
 $("#quit").onclick = async () => {
   try { await post("/api/shutdown"); } catch { /* already down */ }
   document.body.replaceChildren(el("div", { style: "height:100%;display:grid;place-items:center;color:var(--dim)" },
-    el("p", { text: "Stüdyo kapandı. Açmak için masaüstündeki vlogkit Stüdyo'ya tıkla." })));
+    el("p", { text: "Stüdyo kapandı. Açmak için vlogkit Stüdyo'ya tıkla (masaüstünde; Mac'te ⌘ + boşluk ile de bulunur)." })));
 };
 
 /* ------------------------------------------------------------------ drag & drop */

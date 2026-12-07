@@ -1281,13 +1281,16 @@ def open_cmd(port: Annotated[int, typer.Option(help="Yerel port")] = 8765) -> No
 
 @app.command()
 def shortcut(
-    dest: Annotated[Path | None, typer.Option(help="Klasör (varsayılan: Masaüstü)")] = None,
+    dest: Annotated[
+        Path | None, typer.Option(help="Klasör (varsayılan: Masaüstü ve ~/Applications)")
+    ] = None,
 ) -> None:
-    """Masaüstüne çift tıkla açılan 'vlogkit Stüdyo' uygulaması (macOS) oluştur."""
-    from vlogkit.ui.launcher import DESKTOP, create_shortcut
+    """Masaüstüne ve Uygulamalar'a 'vlogkit Stüdyo' uygulamasını (macOS) koy: ⌘ + boşluk ile açılır."""
+    from vlogkit.ui.launcher import create_shortcut, create_shortcuts
 
     try:
-        typer.echo(f"✅ {create_shortcut(dest or DESKTOP)}")
+        for app in [create_shortcut(dest)] if dest else create_shortcuts():
+            typer.echo(f"✅ {app}")
     except RuntimeError as e:
         typer.echo(f"✗ {e}", err=True)
         raise typer.Exit(1) from e
