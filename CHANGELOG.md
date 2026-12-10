@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Sürümleme: [SemVer](h
 
 ## [Yayınlanmadı]
 
+### Düzeltildi
+- `vlogkit face` dikey 4K konuşma çekiminde (2160x3840) ffmpeg hatasıyla duruyordu: yüz yakın planının kenarı kare yüksekliğine göre hesaplanıp kare genişliğini aşıyordu. Kenar artık genişlikle sınırlı.
+
 ## [0.24.0] - 2026-12-07
 
 ### Eklendi

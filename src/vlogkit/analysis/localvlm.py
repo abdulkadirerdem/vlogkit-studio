@@ -477,10 +477,11 @@ def crop_filter(track: Sequence[tuple[float, Box | None]], zoom: float = 2.6) ->
     keys_x = [(t, b[0] + b[2] / 2) for t, b in faces]
     keys_y = [(t, b[1] + b[3] / 2) for t, b in faces]
     cx, cy = piecewise(keys_x), piecewise(keys_y)
-    s = f"{side:.4f}"
-    x = f"clip(iw*({cx})-ih*{s}/2,0,iw-ih*{s})"
-    y = f"clip(ih*({cy})-ih*{s}*0.42,0,ih-ih*{s})"
-    return f"crop=w='trunc(ih*{s}/2)*2':h='trunc(ih*{s}/2)*2':x='{x}':y='{y}'"  # quoted: commas
+    # portrait frames: the side (in heights) can be wider than the frame, so cap it at the width
+    d = f"min(ih*{side:.4f},iw)"
+    x = f"clip(iw*({cx})-{d}/2,0,iw-{d})"
+    y = f"clip(ih*({cy})-{d}*0.42,0,ih-{d})"
+    return f"crop=w='trunc({d}/2)*2':h='trunc({d}/2)*2':x='{x}':y='{y}'"  # quoted: commas
 
 
 def cut_face(

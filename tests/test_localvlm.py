@@ -151,9 +151,18 @@ def test_real_model_describes_a_tiny_clip(tmp_path, monkeypatch):
 def test_crop_follows_the_face_and_is_square():
     track = [(0.25, (0.40, 0.20, 0.10, 0.18)), (0.75, None), (1.25, (0.60, 0.25, 0.10, 0.18))]
     crop = localvlm.crop_filter(track, zoom=2.5)
-    assert crop.startswith("crop=w='trunc(ih*0.4500/2)*2':h='trunc(ih*0.4500/2)*2'")
+    assert crop.startswith("crop=w='trunc(min(ih*0.4500,iw)/2)*2':h='trunc(min(ih*0.4500,iw)/2)*2'")
     assert "if(lt(t," in crop and "0.45" in crop and "0.65" in crop  # centre moves 0.45 -> 0.65
     assert localvlm.crop_filter([(0.25, None)]) is None  # no face, no close-up
+
+
+def test_face_crop_fits_a_portrait_frame(tmp_path):
+    # 4K portrait talking head: 2.6 x a 0.22-high face is wider than the frame (was ffmpeg error)
+    src = tmp_path / "p.mp4"
+    ffmpeg(["-y", "-f", "lavfi", "-i", "testsrc2=s=216x384:r=30:d=1", "-pix_fmt", "yuv420p", src])
+    crop = localvlm.crop_filter([(0.25, (0.30, 0.30, 0.40, 0.22))])
+    out = localvlm.cut_face(src, 0.0, 1.0, crop, tmp_path / "f.mp4", side=64)
+    assert out.exists() and out.stat().st_size > 0
 
 
 def test_moments_are_readable_and_inside_the_clip():
