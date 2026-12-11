@@ -519,3 +519,10 @@ code, pre, kbd { font-family: var(--mono); }
 .pub-empty { display: grid; gap: 12px; justify-items: start; color: var(--dim); }
 .pub-empty .pop-btn { flex: 0 0 auto; padding: 8px 16px; }
 @media (max-width: 640px) { .pub-main { grid-template-columns: 1fr; } }
+.try-row { padding-top: 2px; }
+.tool.try { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); font-weight: 600;
+  border-color: color-mix(in srgb, var(--accent) 70%, var(--line));
+  background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.tool.try:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.try-ic { color: var(--accent-text); display: inline-flex; }
+.try-note { color: var(--faint); font-size: 12px; }

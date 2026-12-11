@@ -53,10 +53,10 @@ Windows'ta bugün Stüdyo ve 3B animasyon işleri çalışır. Ham çekim analiz
 
 ## İsteğe bağlı: sürümler ve denemeler
 
-Sol alttaki **Ayarlar** > **Depolama** > **Sürümler ve denemeler**. Varsayılan kapalı. Açıkken:
+Varsayılan kapalı. İki yoldan açılır: bir videonun altındaki **Dene: Farklı senaryolar** düğmesi (kapalıyken de görünür, tıklayınca uyarıyla açtırır ve o videodan hemen deneme başlatır) ya da sol alttaki **Ayarlar** > **Depolama** > **Sürümler ve denemeler**. Açıkken:
 
 - Her sohbet kartı kendi videosunu oynatır. Video sonradan yeniden derlenirse eski kartlar değişmez, "Sürüm N · eski" yazar.
-- Bir videonun altındaki **Buradan dene** ile aynı sürümden farklı senaryolar yazarsın (her satır bir deneme, en fazla 5). Her biri ana işin altında ayrı bir sohbet olur, projenin kopyasında çalışır ve ana videoya dokunmaz.
+- Bir videonun altındaki **Dene: Farklı senaryolar** ile aynı sürümden farklı senaryolar yazarsın (her satır bir deneme, en fazla 5). Her biri ana işin altında ayrı bir sohbet olur, projenin kopyasında çalışır ve ana videoya dokunmaz.
 - Denemeler **sırayla** çalışır: her biri tam bir derleme yapar, Mac'i yormamak için önceki işler ve 3B render'lar bitmeden sıradaki başlamaz. Bekleyen bir denemeyi **Sıradan çıkar** ile iptal edebilirsin.
 - Disk: kısa bir video için sürüm başına ~30 MB, uzun 4K videoda birkaç GB. Sohbeti silince sürümleri de silinir.
 

@@ -726,13 +726,27 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                     from dataclasses import asdict
 
                     data = asdict(store.jobs[jid])
+                    newest: dict[str, dict] = {}
                     for e in data["events"]:
                         if e.get("kind") == "outputs":
                             for f in e["files"]:
                                 if f.get("snap"):
                                     f["current"] = versions.current(f)
                                     f["kept"] = Path(f["snap"]).is_file()
+                                if f.get("kind") == "video":
+                                    newest[f["path"]] = f
+                    for f in newest.values():
+                        if not f.get("snap"):
+                            f["latest"] = Path(f["path"]).is_file()
                     return self._json(data)
+                case ("POST", ["jobs", jid, "keep"]):
+                    b = self._body()
+                    f = store.keep_version(
+                        store.jobs[jid], int(b.get("turn", -1)), str(b.get("path") or "")
+                    )
+                    return self._json(
+                        {k: f[k] for k in ("v", "snap", "stamp", "project", "variant") if k in f}
+                    )
                 case ("POST", ["jobs", jid, "branch"]):
                     app.not_upgrading()
                     b = self._body()

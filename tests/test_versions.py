@@ -158,3 +158,21 @@ def test_input_stays_open_while_background_tasks_run(env, monkeypatch):
     store.background[job.id] = 0
     store._close_input(job)
     assert stdin.closed and job.id not in store.live
+
+
+def test_keep_version_from_a_card_made_before_versions(env, monkeypatch):
+    v = _video(env)
+    store = _store(env, monkeypatch, [])
+    job = store.create("Glam", str(v), "acceptEdits", None)
+    job.turns.append(runner.Turn(prompt="kurgula", started=time.time(), result="bitti"))
+    store.emit(job, {"kind": "outputs", "files": [{"path": str(v), "kind": "video"}]})
+    with pytest.raises(RuntimeError):
+        store.keep_version(job, 0, str(v))
+    store.set_versions(True)
+    job.turns.append(runner.Turn(prompt="yeniden", started=time.time(), result="bitti"))
+    store.emit(job, {"kind": "outputs", "files": [{"path": str(v), "kind": "video"}]})
+    with pytest.raises(ValueError):
+        store.keep_version(job, 0, str(v))
+    f = store.keep_version(job, 1, str(v))
+    assert f["v"] == 1 and Path(f["snap"]).read_bytes() == b"first edit"
+    assert store.branch(job, 1, f["snap"], ["müziksiz"])

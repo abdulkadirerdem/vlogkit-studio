@@ -1144,6 +1144,32 @@ class JobStore:
         else:
             self._finish(job, turn, ok=bool(turn.ok))
 
+    def keep_version(self, job: Job, turn: int, path: str) -> dict:
+        """Keep the video of a card made before versions were on, so a trial can start from it.
+        Only the newest card of that file qualifies: an older one shows a video rebuilt since."""
+        if not self.versions_on:
+            raise RuntimeError("sürümler kapalı: Ayarlar > Depolama > Sürümler")
+        with self.cond:
+            hits = [
+                (e, x)
+                for e in job.events
+                if e.get("kind") == "outputs"
+                for x in e["files"]
+                if x.get("path") == path and x.get("kind") == "video"
+            ]
+            if not hits:
+                raise FileNotFoundError(f"video bulunamadı: {path}")
+            e, f = hits[-1]
+            if e.get("turn") != turn:
+                raise ValueError("bu kartın videosu sonradan yeniden derlendi; son kartı kullan")
+            if f.get("snap"):
+                return f
+        info = versions.snapshot(Path(path))
+        with self.cond:
+            f.update(info)
+            self.save(job)
+        return f
+
     def _snapshot(self, job: Job, files: list[dict]) -> None:
         for f in files:
             if f["kind"] != "video":
