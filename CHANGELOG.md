@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Sürümleme: [SemVer](h
 
 ## [Yayınlanmadı]
 
+### Değişti
+- **Denemeler artık göze çarpıyor:** "Buradan dene" dosya adının yanında Finder kadar soluk bir yazıydı ve özellik kapalıyken kartta hiç görünmüyordu. Videonun altında, "Paylaş:" satırının hemen altında vurgulu bir **Dene: Farklı senaryolar** düğmesi var. Ayar kapalıyken de görünür: tıklayınca uyarıyla açtırır, sonra aynı videodan hemen deneme başlatır (ayar açılmadan önce derlenmiş son video da o an saklanır). Eski sürüm kartlarından da deneme açılabilir.
+
 ### Düzeltildi
 - `vlogkit face` dikey 4K konuşma çekiminde (2160x3840) ffmpeg hatasıyla duruyordu: yüz yakın planının kenarı kare yüksekliğine göre hesaplanıp kare genişliğini aşıyordu. Kenar artık genişlikle sınırlı.
 

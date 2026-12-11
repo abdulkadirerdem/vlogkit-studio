@@ -1148,14 +1148,11 @@ function outputs(files, turnIndex) {
       else body = el("img", { src: url, alt: base(f.path), onload: toBottom, onclick: () => openLight(url) });
       const tag = own ? el("span", { class: `ver${old ? " old" : ""}`, text: `Sürüm ${f.v}${old ? " · eski" : ""}`,
         title: old ? "Bu kartın kendi kopyası; video o günden beri yeniden derlendi" : "Bu kartın kendi kopyası" }) : null;
-      const tryBtn = own && S.versions ? el("button", { class: "rv", type: "button", text: "Buradan dene", "aria-haspopup": "true",
-        title: "Bu sürümden farklı senaryolar dene (sırayla)", onclick: (e) => openBranch(e.currentTarget, turnIndex, f) }) : null;
       const finder = el("button", { class: "rv", type: "button", text: "Finder", title: "Finder'da göster", onclick: () => reveal(own ? f.snap : f.path) });
-      if (tryBtn) finder.style.marginLeft = "12px";
       const tile = el("div", { class: `tile${f.kind === "video" ? " wide" : ""}`, title: f.path }, body,
-        el("div", { class: "row" }, tag, el("a", { href: url, target: "_blank", rel: "noopener", text: base(f.path) }),
-          tryBtn, finder));
-      if (f.kind === "video") tile.append(...(old ? [] : [publishRow(f.path)]), timelineFor(body, own ? f.snap : f.path));
+        el("div", { class: "row" }, tag, el("a", { href: url, target: "_blank", rel: "noopener", text: base(f.path) }), finder));
+      const tryRow = f.kind === "video" && (own || f.latest) ? tryRowFor(turnIndex, f) : null;
+      if (f.kind === "video") tile.append(...(old ? [] : [publishRow(f.path)]), ...(tryRow ? [tryRow] : []), timelineFor(body, own ? f.snap : f.path));
       g.append(tile);
     }
     wrap.append(g);
@@ -1169,6 +1166,35 @@ function outputs(files, turnIndex) {
 }
 // Trial branches: each line becomes its own job on a copy of this version's project; the server
 // runs them one at a time, after whatever is running (renders included).
+function tryIcon() {
+  const ic = el("span", { class: "try-ic", "aria-hidden": "true" });
+  ic.innerHTML = '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="4" cy="3.5" r="1.6"/><circle cx="4" cy="12.5" r="1.6"/><circle cx="12" cy="5.5" r="1.6"/><path d="M4 5.1v5.8M12 7.1c0 3-8 2-8 3.8"/></svg>';
+  return ic;
+}
+function tryRowFor(turnIndex, f) {
+  return el("div", { class: "pub-row try-row" }, el("span", { class: "pub-lbl", text: "Dene:" }),
+    el("button", { class: "tool try", type: "button", "aria-haspopup": "true",
+      title: "Bu videodan farklı senaryolar dene: her biri ayrı bir sohbet olur ve sırayla çalışır",
+      onclick: (e) => startTry(e.currentTarget, turnIndex, f) },
+      tryIcon(), "Farklı senaryolar"),
+    el("span", { class: "try-note", text: S.versions
+      ? "Her satır bir deneme · sırayla çalışır · ana videoya dokunmaz"
+      : "İsteğe bağlı · açınca bu videodan denemeler başlatılır" }));
+}
+async function startTry(anchor, turnIndex, f) {
+  const keep = async () => {
+    if (!f.snap) {
+      try { Object.assign(f, await post(`/api/jobs/${S.job.id}/keep`, { turn: turnIndex, path: f.path })); }
+      catch (e) { return toast(e.message); }
+      f.fresh = true;
+    }
+    openBranch(anchor, turnIndex, f);
+  };
+  if (S.versions) return keep();
+  $("#versionsYes").onclick = async () => { closePop(); if (await setVersions(true, false)) keep(); };
+  $("#versionsNo").onclick = closePop;
+  showPop($("#versionsPop"), anchor);
+}
 function openBranch(anchor, turnIndex, f) {
   const pop = $("#branchPop"), box = $("#branchText");
   const max = S.maxScenarios || 5;
@@ -1185,6 +1211,7 @@ function openBranch(anchor, turnIndex, f) {
       closePop();
       toast(`${r.ids.length} deneme sıraya eklendi`);
       refreshJobs().catch(() => {});
+      if (f.fresh) openJob(S.job.id);
     } catch (e) { toast(e.message); }
   };
   showPop(pop, anchor);
@@ -1198,13 +1225,14 @@ $("#versionsOn").onchange = (e) => {
   $("#versionsNo").onclick = closePop;
   showPop($("#versionsPop"), cb);
 };
-async function setVersions(on) {
+async function setVersions(on, reopen = true) {
   try {
     const r = await post("/api/settings", { versions: on });
     S.versions = !!r.versions; $("#versionsOn").checked = S.versions;
     toast(S.versions ? "Sürümler açık: yeni derlemeler saklanır" : "Sürümler kapalı");
-    if (S.job) openJob(S.job.id);
-  } catch (err) { toast(err.message); }
+    if (S.job && reopen) openJob(S.job.id);
+    return S.versions === on;
+  } catch (err) { toast(err.message); return false; }
 }
 
 /* ------------------------------------------------------------------ publishing (Shorts, Reels, TikTok) */
