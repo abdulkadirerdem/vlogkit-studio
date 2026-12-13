@@ -38,6 +38,7 @@ Gerekenler:
 - Ham klasörünü izler, iyi anları bulur; Short, Reels ya da uzun video kurgular.
 - Altyazı, kanca başlığı, renk, ses seviyesi, müzik ve efekt ekler, teslimden önce kendi kurgusunu denetler.
 - Telifsiz müzik adaylarını sahnenin altında dinletir; seçimi sen yaparsın.
+- **Kendi şarkın:** bitmiş videonun altındaki **Müzik ekle** ile mp3'ünü seçersin; şarkı videoya göre kesilir ya da döngüye girer, konuşmanın altında kısılır, sessiz videoda teslim seviyesine çıkar (`vlogkit muzik-ekle`).
 - Videonun altındaki plan şeridinden bir anı seçip yorum yazarsın, düzeltmeyi ajan yapar.
 - **Sürümler ve denemeler (isteğe bağlı):** her sohbet kartı kendi sürümünü oynatır; bir sürümden farklı senaryoları sırayla deneyip karşılaştırırsın, ana kurgu bozulmaz.
 - Her videonun yanına kullandığı müziklerin lisansını ve telif itiraz metnini koyar.

@@ -49,6 +49,7 @@ Windows'ta bugün Stüdyo ve 3B animasyon işleri çalışır. Ham çekim analiz
 - Videolarını `~/yt-vlogs` içine koy (ör. `~/yt-vlogs/tatil/ham/`). Stüdyo'da **Video** ile seç ya da pencereye sürükle.
 - Ne istediğini yaz: "Bu klasördeki ham çekimlerden 40 saniyelik bir Short yap". **Görev** menüsünde hazır istekler var.
 - Kurgu bitince video Stüdyo'da oynar. Altındaki plan şeridinden bir anı seçip yorum yaz; düzeltmeyi ajan yapar.
+- Kendi şarkını eklemek için bitmiş videonun altındaki **Müzik ekle**'ye bas ve mp3 dosyanı seç (ya da şarkıyı yazma kutusuna sürükle). Müzikli kopya videonun yanına `_muzikli` ekiyle yazılır, orijinal değişmez.
 - Kullanılan müziklerin lisansı videonun yanındaki `.lisans.md` dosyasında ve sağ üstteki **Lisanslar** kartında. Platform telif talebi gönderirse oradaki itiraz metnini kullan.
 
 ## İsteğe bağlı: sürümler ve denemeler

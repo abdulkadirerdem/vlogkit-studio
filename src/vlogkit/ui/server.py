@@ -47,6 +47,7 @@ UPLOAD_DIR = VLOGS_ROOT / "studyo-eklenen"  # dropped files that were not found 
 ATTACH_DIR = BUILD_DIR / "ui" / "attachments"  # images pasted / dropped into a message
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".heic", ".heif", ".tif", ".tiff"}
 DOC_EXT = {".pdf", ".txt", ".md", ".srt", ".json", ".csv"}
+AUDIO_EXT = {".mp3", ".m4a", ".wav"}  # a song for `vlogkit muzik-ekle`
 # where a dropped file is looked for (browsers never reveal its path), with the search depth
 DROP_ROOTS = (
     (VLOGS_ROOT, 4),
@@ -903,11 +904,12 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
             return out
 
         def _attach(self, q: dict) -> dict:
-            """Store an image/document sent with a message; HEIC becomes JPEG (agents read it)."""
+            """Store an image/document/song sent with a message; HEIC becomes JPEG (agents read
+            it). A song keeps its own name: the license note of the video it goes under shows it."""
             name = Path((q.get("name") or [""])[0]).name
             ext = Path(name).suffix.lower()
-            if not name or ext not in IMAGE_EXT | DOC_EXT:
-                raise ValueError("desteklenmeyen dosya: görsel ya da belge ekle")
+            if not name or ext not in IMAGE_EXT | DOC_EXT | AUDIO_EXT:
+                raise ValueError("desteklenmeyen dosya: görsel, belge ya da şarkı ekle")
             left = int(self.headers.get("Content-Length") or 0)
             if left > 200 * 1024 * 1024:
                 raise ValueError("dosya çok büyük (en fazla 200 MB)")
@@ -915,6 +917,9 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
             folder.mkdir(parents=True, exist_ok=True)
             safe = "".join(c if c.isalnum() or c in "._-" else "_" for c in Path(name).stem)[:60]
             dest = folder / f"{secrets.token_hex(4)}-{safe}{ext}"
+            if ext in AUDIO_EXT:
+                dest = folder / secrets.token_hex(4) / f"{safe}{ext}"
+                dest.parent.mkdir()
             with dest.open("wb") as f:
                 while left > 0:
                     chunk = self.rfile.read(min(1 << 20, left))
@@ -935,6 +940,7 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                     dest.unlink(missing_ok=True)
                     dest = jpg
             kind = "image" if dest.suffix.lower() in IMAGE_EXT else "text"
+            kind = "audio" if ext in AUDIO_EXT else kind
             return {"path": str(dest), "name": name, "kind": kind}
 
         def _files(self, b: dict) -> list[str]:

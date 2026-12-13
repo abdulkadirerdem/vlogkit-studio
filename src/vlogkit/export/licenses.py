@@ -62,6 +62,21 @@ def entries(ids: list[str]) -> list[dict]:
     return sorted(out, key=lambda e: (e["kind"] != "music", e["kind"], e["id"]))
 
 
+def own_music(song: Path) -> dict:
+    """The user's own song (`vlogkit muzik-ekle`): no library page, the user holds the rights."""
+    return {
+        "id": Path(song).name,
+        "kind": "music",
+        "author": "kullanıcı",
+        "license": "kendi müziği",
+        "page": "",
+        "checked": "",
+        "attribution": False,
+        "description": f"Kullanıcının kendi dosyası: {song}",
+        "own": True,
+    }
+
+
 def dispute_text(video: str, items: list[dict]) -> str:
     """English text for a Content ID / copyright dispute (YouTube, Instagram)."""
     music = [e for e in items if e["kind"] == "music"] or items
@@ -71,6 +86,9 @@ def dispute_text(video: str, items: list[dict]) -> str:
         "",
     ]
     for e in music:
+        if e.get("own"):
+            lines.append(f'- "{e["id"]}": my own music; I hold the rights to this recording.')
+            continue
         when = (
             f" As of {e['checked']}, its page showed no Content ID registration."
             if e["checked"]
@@ -80,9 +98,10 @@ def dispute_text(video: str, items: list[dict]) -> str:
             f"- {e['id']} by {e['author']}, used under the {e['license']}: {e['page']}{when}"
         )
     credit = any(e["attribution"] for e in music)
+    own = all(e.get("own") for e in music)
     lines += [
         "",
-        "These licenses allow commercial use"
+        ("The music is my own" if own else "These licenses allow commercial use")
         + (", and the video description credits the authors as required" if credit else "")
         + ", so the claim does not apply to this video. Please release it.",
     ]
@@ -106,6 +125,13 @@ def render_md(video: str, items: list[dict]) -> str:
         )
     if any(e["attribution"] for e in items):
         rows += ["", "Atıf gerekenler var: açıklamaya yazar ve sayfa adresini ekle."]
+    if any(e.get("own") for e in items):
+        rows += [
+            "",
+            "Müzik senin kendi dosyan. Şarkın bir dağıtıcıyla (DistroKid, TuneCore...) Content "
+            "ID'ye kayıtlıysa kendi kanalını orada izin listesine ekle, yoksa kendi videona da "
+            "telif talebi gelir.",
+        ]
     rows += ["", "## İtiraz metni (İngilizce)", "", dispute_text(video, items), ""]
     return "\n".join(rows)
 
@@ -117,6 +143,12 @@ def for_edit(edit) -> list[dict]:
 def sidecar(video: Path) -> Path:
     video = Path(video)
     return video.with_name(video.stem + ".lisans.md")
+
+
+def write_items(video: Path, items: list[dict]) -> Path:
+    path = sidecar(video)
+    path.write_text(render_md(Path(video).name, items), encoding="utf-8")
+    return path
 
 
 def write(edit) -> Path | None:

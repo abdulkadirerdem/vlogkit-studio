@@ -852,6 +852,28 @@ def test_attach_endpoint_stores_images_and_filters_paths(server, tmp_path, monke
     assert [f["path"] for f in files] == [str(Path(got["path"]).resolve())]
 
 
+def test_a_song_is_attached_under_its_own_name(server, tmp_path, monkeypatch):
+    """A song for `vlogkit muzik-ekle`: its name is what the video's license note shows."""
+    from vlogkit.ui import server as srv
+
+    app, port, _ = server
+    monkeypatch.setattr(srv, "ATTACH_DIR", tmp_path / "att")
+    got = []
+    for _ in range(2):
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{port}/api/attach?name=" + urllib.parse.quote("Benim Şarkım.mp3"),
+            method="PUT",
+            data=b"mp3",
+        )
+        req.add_header("X-Vlogkit-Token", app.token)
+        with urllib.request.urlopen(req, timeout=10) as r:
+            got.append(json.loads(r.read()))
+    paths = [Path(g["path"]) for g in got]
+    assert [g["kind"] for g in got] == ["audio", "audio"]
+    assert [p.name for p in paths] == ["Benim_Şarkım.mp3"] * 2 and paths[0] != paths[1]
+    assert paths[0].read_bytes() == b"mp3"
+
+
 def test_job_types_use_known_efforts_and_the_4k_addon_waits_for_a_4k_source():
     """The studio's job types (app.js) and the guide's add-ons it treats specially."""
     import re

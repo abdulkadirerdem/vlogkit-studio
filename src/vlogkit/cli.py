@@ -718,6 +718,74 @@ def music(
     typer.echo(a.block())
 
 
+@app.command("muzik-ekle")
+def muzik_ekle(
+    video: Annotated[Path, typer.Argument(help="Bitmiş video")],
+    song: Annotated[Path, typer.Argument(help="Kullanıcının kendi şarkısı (mp3, m4a, wav)")],
+    start: Annotated[
+        str | None, typer.Option("--start", "-s", help="Şarkıda başlangıç: 42, 0:42 ya da 1:02.5")
+    ] = None,
+    drop_at: Annotated[
+        str | None, typer.Option(help="Şarkının drop'u videonun bu saniyesine gelsin (ör. 16.5)")
+    ] = None,
+    drop: Annotated[
+        str | None,
+        typer.Option(help="--drop-at ile: drop'un şarkıdaki saniyesi (yoksa vuruş analizi bulur)"),
+    ] = None,
+    level: Annotated[
+        float,
+        typer.Option(help="Videonun sesi varken müzik yatağı (LUFS); -16 belirgin, -24 hafif"),
+    ] = -20.0,
+    duck: Annotated[
+        float, typer.Option(help="Konuşmanın altında müzik bu kadar dB kısılır (0: kısma yok)")
+    ] = -10.0,
+    sound: Annotated[
+        bool, typer.Option(help="Videonun kendi sesi kalsın (yerine yalnız müzik: --no-sound)")
+    ] = True,
+    out: Annotated[Path | None, typer.Option(help="Varsayılan: <video>_muzikli.mp4")] = None,
+) -> None:
+    """Kullanıcının kendi şarkısını bitmiş videonun altına arka plan müziği olarak koy (yeni dosya)."""
+    from vlogkit.audio import bed
+
+    try:
+        b = bed.lay(
+            video,
+            song,
+            out,
+            start=bed.seconds(start),
+            drop_at=bed.seconds(drop_at),
+            drop=bed.seconds(drop),
+            level=level,
+            duck=duck,
+            sound=sound,
+        )
+    except (ValueError, FileNotFoundError) as e:
+        raise typer.BadParameter(str(e)) from e
+    m, s = divmod(max(0.0, b.start), 60)
+    line = f"müzik: {b.song.name} {int(m)}:{s:04.1f}'dan"
+    if b.start < 0:
+        line = f"müzik: {b.song.name} baştan, videonun {-b.start:.2f}. saniyesinde giriyor"
+    if b.plays > 1:
+        line += f", {b.plays} kez döngü"
+    if b.drop_at is not None:
+        line += f"; drop (şarkıda {b.drop:.2f} sn) videonun {b.drop_at:g}. saniyesinde"
+    typer.echo(line)
+    if b.start < 0:
+        typer.echo(f"⚠️ ilk {-b.start:.2f} sn müziksiz: drop'u daha geç bir saniyeye al ya da "
+                   "şarkının sonraki drop'unu --drop ile ver")  # fmt: skip
+    if b.alone:
+        typer.echo(f"ses: müzik tek ses (videonun kendi sesi {'atıldı' if not sound else 'yok'})")
+    elif b.ducked:
+        typer.echo(f"ses: videonun sesi korundu; müzik {level:g} LUFS yatak, {b.ducked} {b.speech_from} "
+                   f"bölümünde {duck:g} dB kısıldı")  # fmt: skip
+    else:
+        typer.echo(f"ses: videonun sesi korundu; müzik {level:g} LUFS yatak (konuşma yok)")
+    ok = abs(b.loudness.integrated - bed.TARGET) <= 1 and b.loudness.true_peak <= -1.0
+    typer.echo(f"{_ok(ok)} {b.loudness}, {b.duration:.2f} sn (görüntü kopyalandı)")
+    typer.echo(f"-> {b.video}")
+    typer.echo(f"-> {b.license}")
+
+
 @app.command()
 def reel(
     song: Path,

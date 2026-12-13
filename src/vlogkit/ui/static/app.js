@@ -1150,11 +1150,14 @@ function outputs(files, turnIndex) {
         title: old ? "Bu kartın kendi kopyası; video o günden beri yeniden derlendi" : "Bu kartın kendi kopyası" }) : null;
       const tryBtn = own && S.versions ? el("button", { class: "rv", type: "button", text: "Buradan dene", "aria-haspopup": "true",
         title: "Bu sürümden farklı senaryolar dene (sırayla)", onclick: (e) => openBranch(e.currentTarget, turnIndex, f) }) : null;
+      const musicBtn = f.kind === "video" && !old ? el("button", { class: "rv", type: "button", text: "Müzik ekle",
+        title: "Kendi şarkını (mp3) bu videonun altına arka plan müziği olarak koy", onclick: () => addMusic(f.path) }) : null;
       const finder = el("button", { class: "rv", type: "button", text: "Finder", title: "Finder'da göster", onclick: () => reveal(own ? f.snap : f.path) });
-      if (tryBtn) finder.style.marginLeft = "12px";
+      if (tryBtn && musicBtn) musicBtn.style.marginLeft = "12px";
+      if (tryBtn || musicBtn) finder.style.marginLeft = "12px";
       const tile = el("div", { class: `tile${f.kind === "video" ? " wide" : ""}`, title: f.path }, body,
         el("div", { class: "row" }, tag, el("a", { href: url, target: "_blank", rel: "noopener", text: base(f.path) }),
-          tryBtn, finder));
+          tryBtn, musicBtn, finder));
       if (f.kind === "video") tile.append(...(old ? [] : [publishRow(f.path)]), timelineFor(body, own ? f.snap : f.path));
       g.append(tile);
     }
@@ -1166,6 +1169,29 @@ function outputs(files, turnIndex) {
       el("button", { class: "rv", type: "button", text: "Finder", onclick: () => reveal(f.path) })))));
   }
   return wrap;
+}
+// The user's own song under a finished video: the song goes with a ready message (the agent runs
+// `vlogkit muzik-ekle`, docs/workflow.md); a start second or a drop note can be added before sending.
+function addMusic(video) {
+  const pick = el("input", { type: "file", accept: "audio/*,.mp3,.m4a,.wav", hidden: true });
+  pick.onchange = async () => {
+    const file = pick.files[0];
+    pick.remove();
+    if (!file) return;
+    try {
+      const r = await putFile(`/api/attach?name=${encodeURIComponent(file.name)}`, file, true);
+      S.att.push({ path: r.path, kind: r.kind, name: file.name });
+      saveAtts();
+      input.value = `Bu şarkıyı ${video} videosunun altına arka plan müziği olarak koy (vlogkit muzik-ekle). Şarkı benim kendi dosyam: ${file.name}.`;
+      autosize();
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+      toast("Şarkı eklendi: istersen başlangıç ya da drop saniyesini yaz, sonra gönder");
+    } catch (e) { toast(`${file.name}: ${e.message}`); }
+  };
+  pick.oncancel = () => pick.remove();
+  document.body.append(pick);
+  pick.click();
 }
 // Trial branches: each line becomes its own job on a copy of this version's project; the server
 // runs them one at a time, after whatever is running (renders included).
@@ -1601,13 +1627,14 @@ addEventListener("drop", async (e) => {
 // found on disk by name + size (or copied). On the home screen the first video is the job's source.
 const IMAGE_RE = /\.(png|jpe?g|gif|webp|heic|heif|tiff?)$/i;
 const DOC_RE = /\.(pdf|txt|md|srt|json|csv)$/i;
+const AUDIO_RE = /\.(mp3|m4a|wav)$/i;
 const attKey = () => `att:${draftKey()}`;
 function loadAtts() { S.att = saved.get(attKey(), []); renderAtts(); }
 function saveAtts() { saved.set(attKey(), S.att); renderAtts(); }
 function renderAtts() {
   const box = $("#atts");
   box.replaceChildren(...(S.att || []).map((a, i) => el("div", { class: `att ${a.kind}`, title: a.path },
-    a.kind === "image" ? el("img", { src: media(a.path), alt: "" }) : el("span", { class: "ic", text: a.kind === "video" ? "▶" : "≡" }),
+    a.kind === "image" ? el("img", { src: media(a.path), alt: "" }) : el("span", { class: "ic", text: { video: "▶", audio: "♪" }[a.kind] || "≡" }),
     el("span", { class: "nm", text: a.name }),
     el("button", { class: "x", type: "button", title: "Kaldır", text: "✕",
       onclick: () => { S.att.splice(i, 1); saveAtts(); } }))));
@@ -1624,10 +1651,10 @@ async function addFiles(files) {
         }
         if (!S.job && !S.video) { await setVideo(path); continue; }  // the new job's source video
         S.att.push({ path, kind: "video", name: file.name });
-      } else if (IMAGE_RE.test(file.name) || DOC_RE.test(file.name)) {
+      } else if (IMAGE_RE.test(file.name) || DOC_RE.test(file.name) || AUDIO_RE.test(file.name)) {
         const r = await putFile(`/api/attach?name=${encodeURIComponent(file.name)}`, file, true);
         S.att.push({ path: r.path, kind: r.kind, name: file.name });
-      } else { toast(`${file.name}: görsel, video ya da belge ekle`); continue; }
+      } else { toast(`${file.name}: görsel, video, belge ya da şarkı ekle`); continue; }
       saveAtts();
     } catch (err) { toast(`${file.name}: ${err.message}`); }
   }

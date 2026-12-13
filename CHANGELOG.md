@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Sürümleme: [SemVer](h
 
 ## [Yayınlanmadı]
 
+### Eklendi
+- **Kendi şarkını videonun altına koy (`vlogkit muzik-ekle VIDEO ŞARKI`):** bitmiş videonun yanına `<ad>_muzikli.mp4` yazar (orijinale ve önceki çıktıya dokunmaz), görüntüyü yeniden derlemeden kopyalar. Şarkı videonun süresine kesilir, kısaysa çapraz geçişle döngüye girer; başında ve sonunda kısa geçiş olur. Sessiz videoda müzik tek ses olur ve -14 LUFS'a çıkar. Sesi olan videoda ses korunur (`--no-sound` atar), müzik `--level` LUFS'ta (varsayılan -20) yatak olur ve konuşmanın altında `--duck` dB (varsayılan -10) kısılır. `-s 0:42` şarkının başlangıcını, `--drop-at 16.5` şarkının drop'unun videoda geleceği saniyeyi verir (drop vuruş analizinden ya da `--drop`'tan). Lisans notu ve Stüdyo'nun Lisanslar kartı şarkıyı kullanıcının kendi müziği olarak yazar; itiraz metni de öyle anar.
+- **Stüdyo'da Müzik ekle:** bitmiş videonun altındaki düğme mp3'ü seçtirir, mesaja ekler ve ajana `muzik-ekle` mesajını hazırlar; başlangıç ya da drop notu eklenip gönderilir, müzikli kopya yeni bir video olarak gelir. Şarkılar (mp3, m4a, wav) yazma kutusuna da eklenebilir.
+
 ### Düzeltildi
 - `vlogkit face` dikey 4K konuşma çekiminde (2160x3840) ffmpeg hatasıyla duruyordu: yüz yakın planının kenarı kare yüksekliğine göre hesaplanıp kare genişliğini aşıyordu. Kenar artık genişlikle sınırlı.
 
