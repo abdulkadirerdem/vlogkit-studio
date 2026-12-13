@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 from dataclasses import dataclass
 
 from vlogkit.ff import PathLike, ffmpeg
 
 _JSON = re.compile(r"\{[^{}]*\"input_i\"[^{}]*\}")
-_MOMENTARY = re.compile(r"lavfi\.r128\.M=([-0-9.]+)")
+_MOMENTARY = re.compile(r"lavfi\.r128\.M=(nan|-?inf|[-0-9.]+)")
 
 
 @dataclass(frozen=True)
@@ -55,4 +56,5 @@ def momentary(path: PathLike) -> list[tuple[float, float]]:
         loglevel="info",
         capture=True,
     )
-    return [((i + 1) * 0.1, float(v)) for i, v in enumerate(_MOMENTARY.findall(r.stderr))]
+    values = (float(v) for v in _MOMENTARY.findall(r.stderr))
+    return [((i + 1) * 0.1, -math.inf if math.isnan(v) else v) for i, v in enumerate(values)]

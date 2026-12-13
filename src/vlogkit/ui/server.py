@@ -47,7 +47,7 @@ UPLOAD_DIR = VLOGS_ROOT / "studyo-eklenen"  # dropped files that were not found 
 ATTACH_DIR = BUILD_DIR / "ui" / "attachments"  # images pasted / dropped into a message
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".heic", ".heif", ".tif", ".tiff"}
 DOC_EXT = {".pdf", ".txt", ".md", ".srt", ".json", ".csv"}
-AUDIO_EXT = {".mp3", ".m4a", ".wav"}  # a song for `vlogkit muzik-ekle`
+AUDIO_EXT = {".mp3", ".m4a", ".wav"}  # a song or voice for `vlogkit ses-ekle`
 # where a dropped file is looked for (browsers never reveal its path), with the search depth
 DROP_ROOTS = (
     (VLOGS_ROOT, 4),

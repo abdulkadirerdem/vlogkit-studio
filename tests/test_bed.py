@@ -1,4 +1,4 @@
-"""`vlogkit muzik-ekle`: the user's own song under a finished video (a new file, picture copied)."""
+"""`vlogkit ses-ekle`: the user's own song or voice in a finished video (a new file, picture copied)."""
 
 import json
 import re
@@ -150,15 +150,59 @@ def test_drop_lands_on_the_asked_second_and_cli_reports_it(tmp_path, monkeypatch
     video = _video(tmp_path / "v.mp4")
     song = tmp_path / "drop.wav"  # quiet until 9 s, then loud
     ffmpeg(["-y", "-f", "lavfi", "-i", "sine=f=220:r=48000:d=20,volume='if(lt(t,9),0.03,1)':eval=frame", song])  # fmt: skip
-    r = CliRunner().invoke(app, ["muzik-ekle", str(video), str(song), "--drop-at", "3", "--drop", "9"])  # fmt: skip
+    r = CliRunner().invoke(app, ["ses-ekle", str(video), str(song), "--drop-at", "3", "--drop", "9"])  # fmt: skip
     assert r.exit_code == 0, r.output
     assert "0:06.0'dan" in r.output and "videonun 3. saniyesinde" in r.output
     out = tmp_path / "v_muzikli.mp4"
     assert _mean(out, 3.2, 3.8, 220) - _mean(out, 2.0, 2.6, 220) > 20
     notes = timeline.track(timeline.load(out), "notes")
     assert notes["items"] == [{"t0": 3.0, "t1": 3.0, "label": "drop"}]
-    bad = CliRunner().invoke(app, ["muzik-ekle", str(video), str(song), "-s", "5", "--drop-at", "3"])  # fmt: skip
+    bad = CliRunner().invoke(app, ["ses-ekle", str(video), str(song), "-s", "5", "--drop-at", "3"])  # fmt: skip
     assert bad.exit_code != 0 and "birlikte olmaz" in bad.output
-    late = CliRunner().invoke(app, ["muzik-ekle", str(video), str(song), "-s", "0:18"])
+    late = CliRunner().invoke(app, ["ses-ekle", str(video), str(song), "-s", "0:18"])
     assert late.exit_code != 0 and "kalıyor" in late.output
     assert json.loads(json.dumps(timeline.load(out)))  # the studio reads it as JSON
+
+
+@pytest.mark.ffmpeg
+def test_a_voice_recording_becomes_the_videos_speech(tmp_path, monkeypatch):
+    monkeypatch.setattr(timeline, "DIR", tmp_path / "timelines")
+    video = _video(tmp_path / "v.mp4", "anoisesrc=r=48000:a=0.05:c=pink:d=8")
+    timeline.write({"version": 1, "tracks": [], "licenses": {"items": licenses.entries(["ice_cube_blue"])}}, video)  # fmt: skip
+    voice = tmp_path / "kayit.wav"  # "talks" 1-3 s and 4.5-5.5 s of a 6 s recording
+    ffmpeg(["-y", "-f", "lavfi", "-i", "sine=f=1000:r=48000:d=6,volume='if(between(t,1,3)+between(t,4.5,5.5),1,0)':eval=frame", voice])  # fmt: skip
+    v = bed.narrate(video, voice, start=1.0, at=2.0, work=tmp_path / "w")
+    assert v.video.name == "v_sesli.mp4" and not v.alone and v.ducked == 2 and v.cut == 0
+    assert probe(v.video, count_frames=True).frames == 240
+    assert _video_md5(v.video) == _video_md5(video)
+    assert abs(v.loudness.integrated - bed.TARGET) < 0.5
+    assert _mean(v.video, 2.3, 3.7, 1000) - _mean(v.video, 0.3, 1.7, 1000) > 20  # the voice at 2 s
+    noise = lambda a, b: _mean(v.video, a, b, 6000)  # noqa: E731
+    assert 6 < noise(6.6, 7.8) - noise(2.4, 3.6) < 13  # the video's sound ducks under the voice
+    data = timeline.load(v.video)
+    assert timeline.track(data, "notes")["items"] == [
+        {"t0": 2.0, "t1": 2.0, "label": "seslendirme"}
+    ]
+    assert [e["id"] for e in data["licenses"]["items"]] == ["ice_cube_blue"]  # not the voice
+
+    alone = bed.narrate(video, voice, sound=False, work=tmp_path / "w")
+    assert alone.alone and alone.video.name == "v_sesli2.mp4"
+    assert abs(alone.loudness.integrated - bed.TARGET) < 0.5
+
+
+@pytest.mark.ffmpeg
+def test_cli_voice_longer_than_the_video_is_cut_with_a_warning(tmp_path, monkeypatch):
+    from vlogkit.cli import app
+
+    monkeypatch.setattr(timeline, "DIR", tmp_path / "timelines")
+    video = _video(tmp_path / "v.mp4", d=4)
+    voice = _song(tmp_path / "kayit.wav", d=6, f=440)
+    r = CliRunner().invoke(app, ["ses-ekle", str(video), str(voice), "--konusma", "--at", "1"])
+    assert r.exit_code == 0, r.output
+    assert "videonun 1. saniyesinde" in r.output and "3.0 sn'si videoya sığmadı" in r.output
+    assert "konuşma tek ses" in r.output and not (tmp_path / "v_sesli.lisans.md").exists()
+    out = probe(tmp_path / "v_sesli.mp4", count_frames=True)
+    assert out.frames == 120 and abs(out.duration - 4.0) < 0.03
+    for args in (["--konusma", "--drop-at", "2"], ["--at", "1"], ["--konusma", "--at", "9"]):
+        bad = CliRunner().invoke(app, ["ses-ekle", str(video), str(voice), *args])
+        assert bad.exit_code != 0, args

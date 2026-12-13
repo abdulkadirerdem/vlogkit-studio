@@ -718,12 +718,23 @@ def music(
     typer.echo(a.block())
 
 
-@app.command("muzik-ekle")
-def muzik_ekle(
+@app.command("ses-ekle")
+def ses_ekle(
     video: Annotated[Path, typer.Argument(help="Bitmiş video")],
-    song: Annotated[Path, typer.Argument(help="Kullanıcının kendi şarkısı (mp3, m4a, wav)")],
+    audio: Annotated[
+        Path, typer.Argument(help="Kullanıcının kendi şarkısı ya da konuşma kaydı (mp3, m4a, wav)")
+    ],
+    konusma: Annotated[
+        bool,
+        typer.Option(
+            "--konusma", help="Ses konuşma kaydı (seslendirme): videonun ana sesi olur, müzik değil"
+        ),
+    ] = False,
     start: Annotated[
-        str | None, typer.Option("--start", "-s", help="Şarkıda başlangıç: 42, 0:42 ya da 1:02.5")
+        str | None, typer.Option("--start", "-s", help="Seste başlangıç: 42, 0:42 ya da 1:02.5")
+    ] = None,
+    at: Annotated[
+        str | None, typer.Option(help="--konusma ile: kayıt videonun bu saniyesinde başlasın")
     ] = None,
     drop_at: Annotated[
         str | None, typer.Option(help="Şarkının drop'u videonun bu saniyesine gelsin (ör. 16.5)")
@@ -734,33 +745,76 @@ def muzik_ekle(
     ] = None,
     level: Annotated[
         float,
-        typer.Option(help="Videonun sesi varken müzik yatağı (LUFS); -16 belirgin, -24 hafif"),
+        typer.Option(
+            help="Arkadaki katman (LUFS): müzikte şarkı, --konusma'da videonun kendi sesi; "
+            "-16 belirgin, -24 hafif"
+        ),
     ] = -20.0,
     duck: Annotated[
-        float, typer.Option(help="Konuşmanın altında müzik bu kadar dB kısılır (0: kısma yok)")
+        float, typer.Option(help="Konuşmanın altında arkadaki katman bu kadar dB kısılır (0: yok)")
     ] = -10.0,
     sound: Annotated[
-        bool, typer.Option(help="Videonun kendi sesi kalsın (yerine yalnız müzik: --no-sound)")
+        bool, typer.Option(help="Videonun kendi sesi kalsın (atmak için --no-sound)")
     ] = True,
-    out: Annotated[Path | None, typer.Option(help="Varsayılan: <video>_muzikli.mp4")] = None,
+    out: Annotated[
+        Path | None, typer.Option(help="Varsayılan: <video>_muzikli.mp4 ya da <video>_sesli.mp4")
+    ] = None,
 ) -> None:
-    """Kullanıcının kendi şarkısını bitmiş videonun altına arka plan müziği olarak koy (yeni dosya)."""
+    """Kendi şarkını ya da konuşma kaydını bitmiş videoya ekle (yeni dosya, görüntü kopyalanır)."""
     from vlogkit.audio import bed
 
     try:
-        b = bed.lay(
-            video,
-            song,
-            out,
-            start=bed.seconds(start),
-            drop_at=bed.seconds(drop_at),
-            drop=bed.seconds(drop),
-            level=level,
-            duck=duck,
-            sound=sound,
-        )
+        if konusma:
+            if drop_at or drop:
+                raise ValueError("--drop-at / --drop yalnız müzikte: konuşmada --at kullan")
+            v = bed.narrate(
+                video,
+                audio,
+                out,
+                start=bed.seconds(start),
+                at=bed.seconds(at),
+                level=level,
+                duck=duck,
+                sound=sound,
+            )
+        else:
+            if at:
+                raise ValueError("--at konuşma kaydı için (--konusma); şarkıda --drop-at ya da -s")
+            b = bed.lay(
+                video,
+                audio,
+                out,
+                start=bed.seconds(start),
+                drop_at=bed.seconds(drop_at),
+                drop=bed.seconds(drop),
+                level=level,
+                duck=duck,
+                sound=sound,
+            )
     except (ValueError, FileNotFoundError) as e:
         raise typer.BadParameter(str(e)) from e
+    if konusma:
+        m, s = divmod(v.start, 60)
+        typer.echo(
+            f"konuşma: {v.voice.name} {int(m)}:{s:04.1f}'dan, videonun {v.at:g}. saniyesinde"
+        )
+        if v.cut > 0.05:
+            typer.echo(f"⚠️ kaydın son {v.cut:.1f} sn'si videoya sığmadı ve kesildi: görüntüyü sese "
+                       "göre uzatmak için projede kurgula (CLAUDE.md 'Kendi konuşma kaydı')")  # fmt: skip
+        if v.alone:
+            typer.echo(
+                "ses: konuşma tek ses" + (" (videonun kendi sesi atıldı)" if not sound else "")
+            )
+        else:
+            typer.echo(f"ses: videonun sesi {level:g} LUFS'ta arkada, konuşmanın altında "
+                       f"{duck:g} dB kısıldı ({v.ducked} bölüm)")  # fmt: skip
+        typer.echo(f"{_ok(abs(v.loudness.integrated - bed.TARGET) <= 1 and v.loudness.true_peak <= -1.0)} "
+                   f"{v.loudness}, {v.duration:.2f} sn (görüntü kopyalandı)")  # fmt: skip
+        typer.echo(f"-> {v.video}")
+        if v.license:
+            typer.echo(f"-> {v.license}")
+        typer.echo(f"sonra: transcribe {v.video} --words (altyazı, kelime kesimi, sese göre kurgu)")
+        return
     m, s = divmod(max(0.0, b.start), 60)
     line = f"müzik: {b.song.name} {int(m)}:{s:04.1f}'dan"
     if b.start < 0:

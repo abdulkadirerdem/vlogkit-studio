@@ -853,7 +853,7 @@ def test_attach_endpoint_stores_images_and_filters_paths(server, tmp_path, monke
 
 
 def test_a_song_is_attached_under_its_own_name(server, tmp_path, monkeypatch):
-    """A song for `vlogkit muzik-ekle`: its name is what the video's license note shows."""
+    """A song for `vlogkit ses-ekle`: its name is what the video's license note shows."""
     from vlogkit.ui import server as srv
 
     app, port, _ = server

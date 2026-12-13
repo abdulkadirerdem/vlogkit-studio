@@ -63,7 +63,7 @@ def entries(ids: list[str]) -> list[dict]:
 
 
 def own_music(song: Path) -> dict:
-    """The user's own song (`vlogkit muzik-ekle`): no library page, the user holds the rights."""
+    """The user's own song (`vlogkit ses-ekle`): no library page, the user holds the rights."""
     return {
         "id": Path(song).name,
         "kind": "music",
