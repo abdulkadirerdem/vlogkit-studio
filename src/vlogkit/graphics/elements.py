@@ -10,7 +10,6 @@ from PIL import Image, ImageDraw, ImageFilter
 
 from vlogkit.graphics.easing import clamp, ease_out_back, ease_out_cubic
 from vlogkit.graphics.style import (
-    ACCENT,
     BLACK,
     CAP_X,
     CAP_Y,
@@ -20,10 +19,10 @@ from vlogkit.graphics.style import (
     WHITE,
     Layout,
     W,
-    font,
     is_emoji,
 )
-from vlogkit.graphics.text import fit, put, render_line, stack
+from vlogkit.graphics.text import fit, measure, put, render_line, stack
+from vlogkit.graphics.textstyle import TextStyle, current, using
 from vlogkit.timecode import FPS_NTSC
 
 
@@ -64,11 +63,13 @@ def caption(
     t1: float,
     size: int | None = None,
     layout: Layout = VERTICAL,
+    yazi: str | dict | TextStyle | None = None,
     **kw,
 ) -> Caption:
     """The standard caption: lines split on '\\n', [accent] words, emoji, safe width.
 
-    size = pixels; default CAPTION_SIZE times `layout.scale`.
+    size = pixels; default CAPTION_SIZE times `layout.scale`. yazi: this caption's text style
+    instead of the project's ("neon", {"font": "pacifico"}; see textstyle).
     """
     size = size or round(CAPTION_SIZE * layout.scale)
     kw.setdefault("cx", layout.cap_x)
@@ -79,7 +80,8 @@ def caption(
         if stroke
         else (lambda line: render_line(line, size))
     )
-    img = fit(stack([rl(line) for line in text.split("\n")]), layout.max_w)
+    with using(yazi):
+        img = fit(stack([rl(line) for line in text.split("\n")]), layout.max_w)
     cap = Caption(img, t0, t1, **kw)
     cap.text = text
     return cap
@@ -187,7 +189,7 @@ class ChapterCard:
         bar_w, gap = max(6, size // 10), size // 4
         h = text.height - int(size * 0.5)  # the shadow padding does not need a bar
         self.card = Image.new("RGBA", (bar_w + gap + text.width, text.height), (0, 0, 0, 0))
-        self.bar = Image.new("RGBA", (bar_w, h), ACCENT)
+        self.bar = Image.new("RGBA", (bar_w, h), current().accent)
         self.bar_y = (text.height - h) // 2
         self.card.alpha_composite(text, (bar_w + gap, 0))
 
@@ -228,12 +230,11 @@ class Karaoke:
         self.text = "\n".join(" ".join(w for w, _ in line) for line in lines)  # editor exports
         self.cx, self.cy = cx, cy
         self.words: list[tuple[float, Image.Image, Image.Image, float, float]] = []
-        f = font("ExtraBold", size)
-        space = f.getlength(" ") + size * 0.1
+        space = measure(" ", size) + size * 0.1
         line_h = int(size * 1.12)
         y = cy - line_h * len(lines) / 2 + line_h / 2
         for line in lines:
-            adv = [f.getlength(w) for w, _ in line]
+            adv = [measure(w, size) for w, _ in line]
             x = cx - (sum(adv) + space * (len(adv) - 1)) / 2
             for (word, t), a in zip(line, adv, strict=True):
                 self.words.append(

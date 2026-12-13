@@ -364,6 +364,8 @@ Sadece bunları değiştir, derle ve değişen anların önizlemesini göster.
 
 Not: Zamanı saniye olarak ver ("şurası" yerine "32 sn'deki zoom"). Claude önce `vlogkit preview` ile gösterir, sonra derler.
 
+Not: Yazıların fontunu ya da görünümünü değiştirmek için "yazı stillerini göster" de; Claude `vlogkit yazi` ile videonun karesi üstünde hazır stilleri ve fontları gösterir, seçtiğini bütün yazılara uygular. Stüdyo'da videonun altındaki **Yazı stili** düğmesi de aynısını yapar.
+
 #### İki varyantı karşılaştır
 
 Ne zaman: v1 ile bir deneme arasında karar vereceksen.
@@ -395,6 +397,37 @@ Claude ne yapar:
 - Adayları manifest'teki açıklamalardan ve `beats` analizinden seçer; yeni Pixabay parçasında "Content ID Registered" rozeti olmayanı alır ve manifest'e yazar.
 - `vlogkit music` ile her aday için sahnenin altında kısa bir önizleme yapar; Stüdyo'da kartlar çıkar, birini oynatınca diğerleri durur.
 - "Bunu seç" dediğin parçayı, önizlemedeki başlangıç saniyesiyle kurguya koyar. "Sen seç" dersen kendisi seçer ve nedenini yazar.
+
+#### Kendi şarkımı videonun altına koy
+
+Ne zaman: Kurgu bitti, sessiz ya da konuşmalı videonun altına kendi şarkını (mp3) koymak istiyorsun. Stüdyo'da videonun altındaki **Ses ekle** > Müzik şarkıyı seçtirir ve bu mesajı hazırlar.
+
+```text
+Bu şarkıyı <video> videosunun altına arka plan müziği olarak koy: <~/Music/sarkim.mp3> (benim kendi dosyam).
+<Şarkı 0:42'den başlasın | drop videonun 16,5. saniyesine gelsin>. <Videonun kendi sesi kalsın | kendi sesini at>.
+```
+
+Claude ne yapar:
+- `vlogkit ses-ekle` ile videonun yanına `<ad>_muzikli.mp4` yazar; orijinale ve önceki denemelere dokunmaz, görüntü yeniden derlenmez.
+- Şarkıyı videonun süresine keser ya da döngüye sokar, başına ve sonuna kısa geçiş koyar. Sessiz videoda müzik tek ses olur (-14 LUFS); konuşmalı videoda konuşmanın altında kısılır.
+- Lisans notuna ve Lisanslar kartına şarkıyı senin kendi müziğin olarak yazar.
+
+Not: Telifli (satın aldığın) bir şarkı videoya gömülmez; o durumda "Müziğe göre Reels" akışı geçerli.
+
+#### Kendi konuşma kaydımı videoya ekle, sese göre düzenle
+
+Ne zaman: Videoyu ayrı kaydettiğin bir anlatımla (seslendirme) birleştirmek, sonra kurguyu bu sese göre düzenletmek istiyorsun. Stüdyo'da videonun altındaki **Ses ekle** > Konuşma kaydı kaydı seçtirir ve bu mesajı hazırlar.
+
+```text
+Bu konuşma kaydını <video> videosuna seslendirme olarak ekle: <~/Desktop/anlatim.m4a> (benim sesim).
+<Videonun 2. saniyesinde başlasın>. <Videonun kendi sesi arkada kalsın | kendi sesini at>.
+Sonra sese göre düzenle: <konuşmaya göre altyazı ekle | sessiz yerleri kes | planları cümlelere göre kes>.
+```
+
+Claude ne yapar:
+- `vlogkit ses-ekle --konusma` ile videonun yanına `<ad>_sesli.mp4` yazar: kayıt ana ses olur (-14 LUFS), videonun kendi sesi kalırsa kayıt konuşurken kısılır.
+- Kaydı yazıya döker (`transcribe --words`); altyazıyı, kelime kesimlerini ve planları bu cümlelere ve kelimelere göre yapar. Stüdyo'da yeni videonun altındaki Kelimeler ve yorumlar da bu sese göre çalışır.
+- Kayıt videodan uzunsa ya da planların cümlelere göre kesilmesi gerekiyorsa kurguyu bir projede görüntü ve kayıtla yeniden kurar.
 
 ### 3B animasyon {#ucb}
 
@@ -567,6 +600,7 @@ Herhangi bir prompt'un sonuna ekleyebileceğin kısa talimatlar. Tıklayınca ko
 - **İş sürerken yazmak:** Claude Code çalışırken yazdığın mesaj hemen iletilir; Claude onu bir sonraki adımda alır, işi bitirmeyi beklemez. Codex'te mesaj sıraya girer ve adım bitince gider.
 - **Mesajı düzenlemek:** Gönderdiğin bir mesajın yanındaki "Düzenle" ile değiştirip gönderirsin; sonrası ayrılır ve konuşma oradan devam eder. Dosya değişiklikleri geri alınmaz, Claude'a hangi dosyaların değiştiği söylenir.
 - **Müzik seçimi:** Claude müziği dinleyemez; telifsiz müzik gerektiğinde 3-5 aday çıkarıp sahnenin altında dinletir, seçimi sen yaparsın.
+- **Kendi sesin:** Bitmiş videonun altındaki **Ses ekle** ile şarkını (Müzik) ya da konuşma kaydını (Konuşma kaydı) seçersin; istersen başlangıç, drop ya da yapılacak düzenlemeyi yazıp gönderirsin, sesli kopya yeni bir video olarak gelir.
 - **Disk:** Derlemeler büyük ara dosyalar yazar (4K'da 4 dakikaya ~27 GB). "Ayarlar > Depolama"dan eskileri temizlersin ya da 7/14/30 gün seçersin; teslim videoları kalır. Yer yetmeyecekse derleme hiç başlamaz.
 - **Geçmiş:** İşler stüdyo kapansa da kalır, varsayılan olarak hiç silinmez. "Ayarlar > Depolama > Geçmiş" menüsünden 3, 7 ya da 30 gün seçilebilir. Sabitlenen işler hiç silinmez. Silinen işin özeti video klasöründeki `VLOGKIT-NOTLAR.md` dosyasına yazılır.
 - **Emoji:** Shorts altyazılarında en fazla üç altyazıda bir emoji olur, uzun videonun konuşma altyazısında hiç olmaz. Kural aşılırsa derleme uyarı verir. Hiç istemiyorsan "Emoji kullanma." ekini kullan.

@@ -38,6 +38,7 @@ build/
 !/projects/_template/
 /recipes/
 /assets/vocab.txt
+/assets/fonts/user/
 /assets/manifest.local.toml
 # A checkout someone develops in (not an installed copy): `touch .developer`
 /.developer

@@ -49,14 +49,23 @@ Windows'ta bugün Stüdyo ve 3B animasyon işleri çalışır. Ham çekim analiz
 - Videolarını `~/yt-vlogs` içine koy (ör. `~/yt-vlogs/tatil/ham/`). Stüdyo'da **Video** ile seç ya da pencereye sürükle.
 - Ne istediğini yaz: "Bu klasördeki ham çekimlerden 40 saniyelik bir Short yap". **Görev** menüsünde hazır istekler var.
 - Kurgu bitince video Stüdyo'da oynar. Altındaki plan şeridinden bir anı seçip yorum yaz; düzeltmeyi ajan yapar.
+- Kendi şarkını ya da konuşma kaydını eklemek için bitmiş videonun altındaki **Ses ekle**'ye bas, **Müzik** ya da **Konuşma kaydı**'nı seç ve dosyanı seç (ya da dosyayı yazma kutusuna sürükle). Sesli kopya videonun yanına `_muzikli` ya da `_sesli` ekiyle yazılır, orijinal değişmez. Konuşma kaydından sonra "sese göre altyazı ekle" gibi düzenlemeler istenebilir.
 - Kullanılan müziklerin lisansı videonun yanındaki `.lisans.md` dosyasında ve sağ üstteki **Lisanslar** kartında. Platform telif talebi gönderirse oradaki itiraz metnini kullan.
+
+## Yazı fontu ve stili
+
+Bitmiş videonun altındaki **Yazı stili** düğmesi, videonun kendi karesi üstünde hazır stilleri (Klasik, Kalın kontur, Kutulu, TikTok, Gölgeli, Neon, Minimal, Sarı, Manşet) ve fontları gösterir. Birini seçip **Uygula ve yeniden derlet**'e basınca bütün yazılar (altyazı, kanca başlığı, bölüm kartı) yeni stille derlenir. **Yalnız bu varyant** işaretliyse projenin diğer varyantları değişmez. Hiç seçmezsen videolar eskisi gibi görünür.
+
+- **Kendi fontun:** seçicideki **Font ekle (.ttf, .otf)** ya da dosyayı `~/yt-vlogs/vlogkit/assets/fonts/user/` klasörüne kopyala. Türkçe harflerden (ğ, İ, ş…) biri eksikse font kesik çizgiyle işaretlenir; o fontta bu harfler kutu çıkar.
+- **Terminalden:** `uv run vlogkit yazi` fontları ve stilleri listeler, örnek sayfasını `build/yazi/` altına yazar. `uv run vlogkit yazi PROJE --stil neon --font anton` projeye kaydeder.
+- Gelen fontların hepsi SIL Open Font License ile dağıtılır; lisansları `assets/fonts/` içinde fontun yanında.
 
 ## İsteğe bağlı: sürümler ve denemeler
 
-Sol alttaki **Ayarlar** > **Depolama** > **Sürümler ve denemeler**. Varsayılan kapalı. Açıkken:
+Varsayılan kapalı. İki yoldan açılır: bir videonun altındaki **Dene: Farklı senaryolar** düğmesi (kapalıyken de görünür, tıklayınca uyarıyla açtırır ve o videodan hemen deneme başlatır) ya da sol alttaki **Ayarlar** > **Depolama** > **Sürümler ve denemeler**. Açıkken:
 
 - Her sohbet kartı kendi videosunu oynatır. Video sonradan yeniden derlenirse eski kartlar değişmez, "Sürüm N · eski" yazar.
-- Bir videonun altındaki **Buradan dene** ile aynı sürümden farklı senaryolar yazarsın (her satır bir deneme, en fazla 5). Her biri ana işin altında ayrı bir sohbet olur, projenin kopyasında çalışır ve ana videoya dokunmaz.
+- Bir videonun altındaki **Dene: Farklı senaryolar** ile aynı sürümden farklı senaryolar yazarsın (her satır bir deneme, en fazla 5). Her biri ana işin altında ayrı bir sohbet olur, projenin kopyasında çalışır ve ana videoya dokunmaz.
 - Denemeler **sırayla** çalışır: her biri tam bir derleme yapar, Mac'i yormamak için önceki işler ve 3B render'lar bitmeden sıradaki başlamaz. Bekleyen bir denemeyi **Sıradan çıkar** ile iptal edebilirsin.
 - Disk: kısa bir video için sürüm başına ~30 MB, uzun 4K videoda birkaç GB. Sohbeti silince sürümleri de silinir.
 

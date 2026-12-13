@@ -7,16 +7,13 @@ from collections.abc import Sequence
 from PIL import Image, ImageDraw, ImageFilter
 
 from vlogkit.graphics.style import (
-    ACCENT,
-    BLACK,
     MAX_W,
-    WHITE,
     cjk_font,
     emoji_img,
-    font,
     is_cjk,
     is_emoji,
 )
+from vlogkit.graphics.textstyle import TextStyle, current
 
 Run = tuple[str, str, bool]  # (kind "t"|"c"|"e", text, accent); "c" = CJK text
 
@@ -55,20 +52,65 @@ def parse_runs(text: str) -> list[Run]:
     return runs
 
 
+def measure(text: str, size: int, weight: str = "ExtraBold") -> float:
+    """Advance width of plain text as render_line draws it in the current style."""
+    st = current()
+    text = st.cased(text)
+    return st.font_for(weight, size).getlength(text) + round(st.tracking * size) * len(text)
+
+
+def _box(d: ImageDraw.ImageDraw, f, text: str, x0: float, x1: float, base_y: int, size: int,
+         st: TextStyle) -> None:  # fmt: skip
+    """The style's rounded box behind one line: as tall as the font's accents and descenders,
+    whatever the line's letters, so the boxes of a caption line up."""
+    top = min(f.getbbox("ÇĞİÖÜÂ", anchor="ls")[1], f.getbbox(text, anchor="ls")[1])
+    bottom = max(f.getbbox("gjpyşç", anchor="ls")[3], f.getbbox(text, anchor="ls")[3])
+    px, py = round(size * 0.28), round(size * 0.14)
+    d.rounded_rectangle(
+        (x0 - px, base_y + top - py, x1 + px, base_y + bottom + py),
+        radius=round(size * 0.22),
+        fill=(*st.box_color[:3], round(255 * st.box)),
+    )
+
+
+def _shadow(txt: Image.Image, size: int, st: TextStyle) -> Image.Image:
+    out = Image.new("RGBA", txt.size, (0, 0, 0, 0))
+    rgb = [Image.new("L", txt.size, v) for v in st.shadow_color[:3]]
+    sh = Image.merge("RGBA", (*rgb, txt.getchannel("A").point(lambda v: int(v * st.shadow_alpha))))
+    if st.shadow == "soft":
+        out.alpha_composite(sh.filter(ImageFilter.GaussianBlur(size * 0.16)), (0, int(size * 0.08)))
+    elif st.shadow == "hard":
+        out.alpha_composite(sh, (round(size * 0.05), round(size * 0.07)))
+    elif st.shadow == "glow":
+        for r in (0.22, 0.09):
+            out.alpha_composite(sh.filter(ImageFilter.GaussianBlur(size * r)))
+    out.alpha_composite(txt)
+    return out
+
+
 def render_line(
     text: str,
     size: int,
     weight: str = "ExtraBold",
-    color=WHITE,
+    color=None,
     stroke: int | None = None,
     shadow: bool = True,
     tracking: int = 0,
     keep_v: bool = False,
+    box: bool = True,
 ) -> Image.Image:
-    """One line of rich text. keep_v keeps the full line height (baseline-aligned words)."""
-    f = font(weight, size)
+    """One line of rich text in the current text style (textstyle.current()). keep_v keeps the
+    full line height (baseline-aligned words). color: fill (default: the style's); shadow=False
+    draws plain letters (no shadow, no style box); box=False leaves the style's box out."""
+    st = current()
+    text = st.cased(text)
+    color = st.color if color is None else color
+    f = st.font_for(weight, size)
     fonts = {"t": f, "c": cjk_font(weight, size) if any(is_cjk(c) for c in text) else f}
     stroke = round(size * 0.10) if stroke is None else stroke
+    if st.outline != 1:
+        stroke = round(stroke * st.outline)
+    tracking += round(st.tracking * size)
     runs = parse_runs(text)
     asc, desc = f.getmetrics()
     cap_h = f.getbbox("H")[3] - f.getbbox("H")[1]
@@ -85,11 +127,14 @@ def render_line(
     txt = Image.new("RGBA", (int(sum(widths)) + 2 * pad, asc + desc + 2 * pad), (0, 0, 0, 0))
     d = ImageDraw.Draw(txt)
     base_y = pad + asc
+    if shadow and box and st.box > 0:
+        plain = "".join(s for kind, s, _ in runs if kind != "e") or "H"
+        _box(d, f, plain, pad, pad + sum(widths) - tracking, base_y, size, st)
     x = pad
     emojis = []
     for (kind, s, a), w in zip(runs, widths, strict=True):
         if kind != "e":
-            col = ACCENT if a else color
+            col = st.accent if a else color
             rf = fonts[kind]
             if tracking:
                 cx = x
@@ -101,7 +146,7 @@ def render_line(
                         fill=col,
                         anchor="ls",
                         stroke_width=stroke,
-                        stroke_fill=BLACK,
+                        stroke_fill=st.outline_color,
                     )
                     cx += rf.getlength(ch) + tracking
             else:
@@ -112,7 +157,7 @@ def render_line(
                     fill=col,
                     anchor="ls",
                     stroke_width=stroke,
-                    stroke_fill=BLACK,
+                    stroke_fill=st.outline_color,
                 )
         else:
             e = emoji_img(s)
@@ -122,19 +167,17 @@ def render_line(
     for e, ex, ey in emojis:
         txt.alpha_composite(e, (ex, ey))
 
+    room = round(size * 0.22) if shadow and st.shadow in ("hard", "none") and st.box == 0 else 0
+
     def crop(im: Image.Image) -> Image.Image:
         b = im.getbbox()
-        return im.crop((b[0], 0, b[2], im.height) if keep_v else b)
+        if keep_v:
+            return im.crop((b[0], 0, b[2], im.height))
+        return im.crop((b[0], max(0, b[1] - room), b[2], min(im.height, b[3] + room)))
 
-    if not shadow:
+    if not shadow or st.shadow == "none":
         return crop(txt)
-    sh = Image.new("RGBA", txt.size, (0, 0, 0, 0))
-    sh.putalpha(txt.getchannel("A").point(lambda v: int(v * 0.6)))
-    sh = sh.filter(ImageFilter.GaussianBlur(size * 0.16))
-    out = Image.new("RGBA", txt.size, (0, 0, 0, 0))
-    out.alpha_composite(sh, (0, int(size * 0.08)))
-    out.alpha_composite(txt)
-    return crop(out)
+    return crop(_shadow(txt, size, st))
 
 
 def stack(images: Sequence[Image.Image], gap: int = -18, align: str = "center") -> Image.Image:

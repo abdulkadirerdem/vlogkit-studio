@@ -46,7 +46,7 @@
         <p class="fill" id="fill" hidden></p>
         <div class="bar">
           <button class="icon-tool" id="attachBtn" type="button" title="Dosya ekle: görsel, video, belge (sürükle-bırak ve ⌘V de olur)" aria-label="Dosya ekle"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M10.9 2.2a2.6 2.6 0 0 1 3.7 3.7L8 12.5a4 4 0 0 1-5.7-5.7l5.6-5.6a.7.7 0 0 1 1 1L3.3 7.8a2.6 2.6 0 0 0 3.7 3.7L13.6 5a1.2 1.2 0 0 0-1.7-1.7L5.8 9.4a.5.5 0 1 0 .7.7l5-5a.7.7 0 0 1 1 1l-5 5a1.9 1.9 0 0 1-2.7-2.7z"/></svg></button>
-          <input type="file" id="filePick" multiple hidden accept="image/*,video/*,.heic,.pdf,.txt,.md,.srt">
+          <input type="file" id="filePick" multiple hidden accept="image/*,video/*,audio/*,.heic,.pdf,.txt,.md,.srt,.mp3,.m4a,.wav">
           <div class="tools">
             <button class="tool" id="videoBtn" type="button" aria-haspopup="true">Video</button>
             <button class="tool" id="taskBtn" type="button" aria-haspopup="true">Görev</button>
@@ -147,7 +147,7 @@
         </div>
         <div class="field">Sürümler ve denemeler
           <label class="check"><input type="checkbox" id="versionsOn" aria-haspopup="true"> Her videonun sürümünü sakla, bir sürümden deneme aç</label>
-          <small class="hint">Kapalıyken Stüdyo eskisi gibi çalışır: yeniden derlenen video eski kartlarda da yenisiyle değişir. Açıkken her kart kendi sürümünü oynatır, "Buradan dene" ile aynı sürümden farklı senaryolar sırayla denenir.</small>
+          <small class="hint">Kapalıyken Stüdyo eskisi gibi çalışır: yeniden derlenen video eski kartlarda da yenisiyle değişir. Açıkken her kart kendi sürümünü oynatır; videonun altındaki "Dene: Farklı senaryolar" düğmesiyle aynı sürümden farklı senaryolar sırayla denenir. Düğme kapalıyken de görünür, tıklayınca bu ayarı açmayı önerir.</small>
         </div>
       </section>
       <section class="pane" data-pane="about" hidden>
@@ -212,6 +212,20 @@
   <div class="pop-row">
     <button class="pop-btn" id="branchNo" type="button">Vazgeç</button>
     <button class="pop-btn primary" id="branchYes" type="button">Sıraya ekle</button>
+  </div>
+</div>
+<div class="pop confirm wide yz" id="yaziPop" role="dialog" aria-labelledby="yaziTitle" hidden>
+  <p id="yaziTitle">Yazı stili</p>
+  <small class="hint" id="yaziNow"></small>
+  <h3 class="yz-h">Stil</h3>
+  <div class="yz-stiller" id="yaziStiller"></div>
+  <h3 class="yz-h">Font</h3>
+  <div class="yz-fontlar" id="yaziFontlar"></div>
+  <label class="yz-add"><input type="file" id="yaziFile" accept=".ttf,.otf" hidden>+ Kendi fontunu ekle (.ttf / .otf)</label>
+  <label class="yz-only" id="yaziOnlyRow"><input type="checkbox" id="yaziOnly"> <span id="yaziOnlyText"></span></label>
+  <div class="pop-row">
+    <button class="pop-btn" id="yaziNo" type="button">Vazgeç</button>
+    <button class="pop-btn primary" id="yaziYes" type="button">Uygula ve yeniden derlet</button>
   </div>
 </div>
 <div class="drop" id="drop" hidden><div>Videoyu ya da klasörü bırak</div></div>
