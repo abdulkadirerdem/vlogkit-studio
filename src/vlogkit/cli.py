@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import shutil
 from pathlib import Path
 from typing import Annotated
@@ -659,6 +660,91 @@ def captions(
     for name, (desc, _) in STYLES.items():
         typer.echo(f"{name:<8} {desc}")
     typer.echo(f"-> {gallery(out, bg, text, LANDSCAPE if landscape else VERTICAL)}")
+
+
+@app.command()
+def yazi(
+    project: Annotated[
+        str | None, typer.Argument(help="Proje: yazı ayarını göster ya da değiştir")
+    ] = None,
+    font: Annotated[str | None, typer.Option(help="Font (liste: vlogkit yazi)")] = None,
+    stil: Annotated[str | None, typer.Option(help="Yazı stili (liste: vlogkit yazi)")] = None,
+    variant: Annotated[
+        str | None, typer.Option("--variant", "-v", help="Yalnız bu varyant için değiştir")
+    ] = None,
+    video: Annotated[Path | None, typer.Option(help="Önizlemenin arka planı için video")] = None,
+    at: Annotated[float, typer.Option("--at", "-t", help="Arka plan karesi (sn)")] = 1.0,
+    text: Annotated[
+        str | None, typer.Option(help="Örnek yazı; \\n satır, \\[köşeli parantez] vurgu")
+    ] = None,
+    ekle: Annotated[
+        Path | None, typer.Option(help="Kendi .ttf/.otf fontunu ekle (kendi fontların klasörüne)")
+    ] = None,
+) -> None:
+    """Fontlar ve yazı stilleri: listeyi yaz, Türkçe örnek yazılı önizleme sayfalarını üret.
+    Projeyle `--font` / `--stil`: projenin yazi.json'unu değiştirir, videonun bütün yazıları
+    (altyazı, başlık, kart) o fontla ve stille çizilir."""
+    from PIL import Image
+
+    from vlogkit.config import USER_FONTS_DIR
+    from vlogkit.graphics import textstyle as ts
+
+    if ekle:
+        fam, missing = ts.add_user_font(ekle.expanduser())
+        typer.echo(f"✅ {fam.id}: {fam.folder / fam.files['Regular']}")
+        if missing:
+            typer.echo(f"! Türkçe harf eksik: {missing} (bu harfler kutu olarak çıkar)")
+        raise typer.Exit()
+    spec: dict = {}
+    if project:
+        from vlogkit.project import project_dir
+
+        pdir = project_dir(project)
+        if font or stil:
+            ts.write_setting(pdir, font, stil, variant)
+            typer.echo(f"✅ {ts.setting_path(pdir)}")
+            v = f" -v {variant}" if variant else ""
+            typer.echo(
+                f"   yeniden derle: uv run vlogkit build {pdir.name}{v} -s overlay -s compose"
+            )
+        spec = ts.for_project(pdir, variant)
+        typer.echo(
+            f"{pdir.name}: {ts.describe(ts.resolve(spec))}  {json.dumps(spec, ensure_ascii=False)}"
+        )
+    elif font or stil:
+        spec = {"font": font, "stil": stil}
+    chosen = ts.resolve(spec)
+    typer.echo("\nFontlar:")
+    for fid, fam in ts.families().items():
+        missing = ts.missing_glyphs(fam)
+        mark = "*" if fid == chosen.font else " "
+        warn = f"  ! Türkçe eksik: {missing}" if missing else ""
+        typer.echo(f" {mark} {fid:<12} {fam.name:<18} {fam.kind}{warn}")
+    typer.echo(f"   kendi fontların: {USER_FONTS_DIR}")
+    typer.echo("\nStiller:")
+    for pid, pre in ts.PRESETS.items():
+        mark = "*" if spec.get("stil") and ts.preset_id(spec["stil"]) == pid else " "
+        typer.echo(f" {mark} {pid:<13} {pre.desc}")
+    bg = None
+    if video:
+        from vlogkit.ff import extract_frame
+
+        frame = BUILD_DIR / "yazi" / f"_{video.stem}_{at:g}.png"
+        frame.parent.mkdir(parents=True, exist_ok=True)
+        extract_frame(video, at, frame)
+        bg = Image.open(frame)
+    sample = text.replace("\\n", "\n") if text else ts.SAMPLE
+    out = BUILD_DIR / "yazi" / (f"yazi_{Path(project).name}" if project else "yazi")
+    fid = chosen.font if spec.get("font") else None
+    pages = ts.sheet(out.with_suffix(".jpg"), fid, sample, bg, spec.get("stil"))
+    if spec:
+        pick = out.with_name(out.name + "_secim.jpg")
+        ts.frame(spec, sample, background=bg).resize((540, 960), Image.LANCZOS).save(
+            pick, quality=90
+        )
+        pages.append(pick)
+    for page in pages:
+        typer.echo(f"-> {page}")
 
 
 @app.command()

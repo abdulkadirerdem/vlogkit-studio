@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/). Sürümleme: [SemVer](h
 
 ## [Yayınlanmadı]
 
+### Eklendi
+- **Yazı fontu ve stili:** videodaki bütün yazılar (altyazı, kanca başlığı, bölüm kartı, sayaç, karaoke) tek proje ayarıyla (`projects/<proje>/yazi.json`) yeni bir font ve görünüm alır. 9 hazır stil (Klasik, Kalın kontur, Kutulu, TikTok, Gölgeli, Neon, Minimal, Sarı, Manşet) font, ağırlık, renk, kontur, gölge, kutu, büyük harf ve harf aralığını birlikte ayarlar; varyant başına farklı stil ve tek bir yazıya ayrı stil de olur. 9 yeni OFL font ailesi geldi (Anton, Bebas Neue, Archivo Black, Nunito, Pacifico, Caveat Brush, DM Serif Display, Courier Prime, Bangers; Montserrat duruyor), hepsi Türkçe harfleri çiziyor ve lisansları yanında. Kendi `.ttf`/`.otf` fontun `assets/fonts/user/`'a ya da Stüdyo'dan eklenir; Türkçe harfi eksik font işaretlenir. `vlogkit yazi` fontları ve stilleri listeler, Türkçe örnekli stil ve font sayfası çıkarır (`--video V -t SN` ile videonun karesi üstünde). Stüdyo'da bitmiş videonun altındaki **Yazı stili** düğmesi önizlemeli seçiciyi açar, ayarı yazar ve ajandan yeniden derleme ister. Ayar yoksa yazılar eskisiyle piksel düzeyinde aynı.
+
 ### Düzeltildi
 - `vlogkit face` dikey 4K konuşma çekiminde (2160x3840) ffmpeg hatasıyla duruyordu: yüz yakın planının kenarı kare yüksekliğine göre hesaplanıp kare genişliğini aşıyordu. Kenar artık genişlikle sınırlı.
 

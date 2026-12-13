@@ -27,7 +27,7 @@ from urllib.parse import parse_qs, quote, urlparse
 
 from vlogkit import __version__, disk, prompts
 from vlogkit.config import BUILD_DIR, RELEASE, REPO_ROOT, VLOGS_ROOT, tools
-from vlogkit.ui import codex, history, notify, versions
+from vlogkit.ui import codex, history, notify, versions, yazi
 from vlogkit.ui.runner import (
     DEFAULT_EFFORT,
     DEFAULT_MODEL,
@@ -805,7 +805,31 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                     return self._json({"freed": freed, **self._disk()})
                 case ("GET", ["jobs", jid, "events"]):
                     return self._events(store.jobs[jid], int((q.get("after") or ["0"])[0]))
+                case ("GET", ["yazi"]) | ("GET", ["yazi", "img"]) | ("POST", ["yazi"]):
+                    return self._yazi(method, parts[1:], q)
+                case ("PUT", ["yazi", "font"]):
+                    n = int(self.headers.get("Content-Length") or 0)
+                    if n > yazi.MAX_FONT_BYTES:
+                        raise ValueError("font dosyası çok büyük")
+                    data = self.rfile.read(n)
+                    return self._json(yazi.add_font((q.get("name") or [""])[0], data))
             self._error(HTTPStatus.NOT_FOUND, "api yok")
+
+        def _yazi(self, method: str, rest: list[str], q: dict) -> None:
+            """The "Yazı stili" picker (ui/yazi.py)."""
+            if method == "POST":
+                b = self._body()
+                video = self._video(Path(str(b.get("video", ""))).expanduser())
+                font, stil = str(b.get("font") or ""), str(b.get("stil") or "")
+                return self._json(yazi.apply(video, font, stil, bool(b.get("variant_only"))))
+            raw = (q.get("video") or [""])[0]
+            video = self._video(Path(raw).expanduser()) if raw else None
+            if not rest:
+                if video is None:
+                    raise ValueError("video gerekli")
+                return self._json(yazi.info(video))
+            arg = {k: (q.get(k) or [""])[0] for k in ("kind", "font", "stil")}
+            return self._media(yazi.preview(arg["kind"], arg["font"], arg["stil"], video))
 
         def _disk(self) -> dict:
             """Free space and what the cleanup would free (the setting's days, else 7)."""

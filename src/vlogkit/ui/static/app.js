@@ -1152,9 +1152,11 @@ function outputs(files, turnIndex) {
         title: "Bu sürümden farklı senaryolar dene (sırayla)", onclick: (e) => openBranch(e.currentTarget, turnIndex, f) }) : null;
       const finder = el("button", { class: "rv", type: "button", text: "Finder", title: "Finder'da göster", onclick: () => reveal(own ? f.snap : f.path) });
       if (tryBtn) finder.style.marginLeft = "12px";
+      const yazi = f.kind === "video" && !old ? yaziButton(f.path, () => { finder.style.marginLeft = "12px"; }) : null;
+      if (yazi && tryBtn) yazi.style.marginLeft = "12px";
       const tile = el("div", { class: `tile${f.kind === "video" ? " wide" : ""}`, title: f.path }, body,
         el("div", { class: "row" }, tag, el("a", { href: url, target: "_blank", rel: "noopener", text: base(f.path) }),
-          tryBtn, finder));
+          tryBtn, yazi, finder));
       if (f.kind === "video") tile.append(...(old ? [] : [publishRow(f.path)]), timelineFor(body, own ? f.snap : f.path));
       g.append(tile);
     }
@@ -1916,6 +1918,72 @@ for (const b of document.querySelectorAll(".u-acts button")) b.onclick = async (
           el("small", { text: `Projelerin ve iş geçmişin: ${r.backup}` })));
       } })));
 };
+
+/* ------------------------------------------------------------------ text style of a video */
+let yaziOpened = 0;
+const yaziUrl = (q) => `/api/yazi/img?${new URLSearchParams({ ...q, t: yaziOpened, token: TOKEN })}`;
+function yaziButton(path, onShow) {
+  const btn = el("button", { class: "rv", type: "button", text: "Yazı stili", hidden: true, "aria-haspopup": "true",
+    title: "Videodaki bütün yazıların fontunu ve stilini değiştir" });
+  api(`/api/yazi?video=${encodeURIComponent(path)}`).then((info) => {
+    if (!info.project) return;
+    btn.hidden = false; onShow();
+    btn.onclick = (e) => openYazi(e.currentTarget, path, info);
+  }).catch(() => {});
+  return btn;
+}
+function openYazi(anchor, path, info) {
+  const pop = $("#yaziPop"), pick = { stil: info.stil, font: info.font };
+  yaziOpened = Date.now();
+  $("#yaziTitle").textContent = `Yazı stili · ${info.project}`;
+  $("#yaziNow").textContent = `Şu an: ${info.label}. Seçim videonun bütün yazılarına (altyazı, başlık, kart) uygulanır.`;
+  const stilBox = $("#yaziStiller"), fontBox = $("#yaziFontlar");
+  const mark = () => {
+    for (const b of stilBox.children) b.setAttribute("aria-pressed", String(b.dataset.id === pick.stil));
+    for (const b of fontBox.children) b.setAttribute("aria-pressed", String(b.dataset.id === pick.font));
+  };
+  const drawStiller = () => stilBox.replaceChildren(...info.presets.map((p) => el("button", {
+    class: "yz-stil", type: "button", "data-id": p.id, title: p.desc, onclick: () => { pick.stil = p.id; mark(); } },
+    el("img", { src: yaziUrl({ kind: "stil", stil: p.id, font: pick.font, video: path }), alt: p.name, loading: "lazy" }),
+    el("span", { text: p.name }))));
+  const fontBtn = (id, label, img, missing) => el("button", { class: `yz-font${missing ? " warn" : ""}`, type: "button", "data-id": id,
+    title: missing ? `${label} · Türkçe harf eksik: ${missing}` : label, onclick: () => { pick.font = id; drawStiller(); mark(); } },
+    img ? el("img", { src: yaziUrl({ kind: "font", font: id }), alt: label, loading: "lazy" }) : el("span", { text: label }));
+  const drawFonts = () => fontBox.replaceChildren(fontBtn("", "Stilin kendi fontu", false),
+    ...info.fonts.map((f) => fontBtn(f.id, `${f.name}: ${f.kind}`, true, f.missing)));
+  drawStiller(); drawFonts(); mark();
+  const only = $("#yaziOnly");
+  only.checked = false;
+  $("#yaziOnlyRow").hidden = !info.variant;
+  $("#yaziOnlyText").textContent = `Yalnız bu varyant (${info.variant || ""})`;
+  $("#yaziFile").value = "";
+  $("#yaziFile").onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const r = await fetch(`/api/yazi/font?name=${encodeURIComponent(file.name)}`, { method: "PUT",
+        headers: { "X-Vlogkit-Token": TOKEN }, body: file });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || r.statusText);
+      info = await api(`/api/yazi?video=${encodeURIComponent(path)}`);
+      pick.font = d.id; drawFonts(); drawStiller(); mark();
+      toast(d.missing ? `Eklendi; Türkçe harf eksik: ${d.missing}` : `Eklendi: ${d.name}`);
+    } catch (err) { toast(err.message); }
+  };
+  $("#yaziNo").onclick = closePop;
+  $("#yaziYes").onclick = async () => {
+    try {
+      const r = await post("/api/yazi", { video: path, font: pick.font, stil: pick.stil, variant_only: only.checked });
+      closePop();
+      if (!S.job) return toast(`Kaydedildi: ${r.label}`);
+      const s = await post(`/api/jobs/${S.job.id}/send`, { prompt: r.prompt });
+      if (s.queued) toast(`${r.label}: Claude bu adımdan sonra yeniden derleyecek`);
+      else { toast(`${r.label}: yeniden derleniyor`); S.job.status = "running"; syncControls(); stream(S.job.id); }
+      refreshJobs();
+    } catch (e) { toast(e.message); }
+  };
+  showPop(pop, anchor);
+}
 
 async function boot() {
   renderTypes(); setType("auto");

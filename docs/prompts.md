@@ -364,6 +364,8 @@ Sadece bunları değiştir, derle ve değişen anların önizlemesini göster.
 
 Not: Zamanı saniye olarak ver ("şurası" yerine "32 sn'deki zoom"). Claude önce `vlogkit preview` ile gösterir, sonra derler.
 
+Not: Yazıların fontunu ya da görünümünü değiştirmek için "yazı stillerini göster" de; Claude `vlogkit yazi` ile videonun karesi üstünde hazır stilleri ve fontları gösterir, seçtiğini bütün yazılara uygular. Stüdyo'da videonun altındaki **Yazı stili** düğmesi de aynısını yapar.
+
 #### İki varyantı karşılaştır
 
 Ne zaman: v1 ile bir deneme arasında karar vereceksen.

@@ -214,6 +214,20 @@
     <button class="pop-btn primary" id="branchYes" type="button">Sıraya ekle</button>
   </div>
 </div>
+<div class="pop confirm wide yz" id="yaziPop" role="dialog" aria-labelledby="yaziTitle" hidden>
+  <p id="yaziTitle">Yazı stili</p>
+  <small class="hint" id="yaziNow"></small>
+  <h3 class="yz-h">Stil</h3>
+  <div class="yz-stiller" id="yaziStiller"></div>
+  <h3 class="yz-h">Font</h3>
+  <div class="yz-fontlar" id="yaziFontlar"></div>
+  <label class="yz-add"><input type="file" id="yaziFile" accept=".ttf,.otf" hidden>+ Kendi fontunu ekle (.ttf / .otf)</label>
+  <label class="yz-only" id="yaziOnlyRow"><input type="checkbox" id="yaziOnly"> <span id="yaziOnlyText"></span></label>
+  <div class="pop-row">
+    <button class="pop-btn" id="yaziNo" type="button">Vazgeç</button>
+    <button class="pop-btn primary" id="yaziYes" type="button">Uygula ve yeniden derlet</button>
+  </div>
+</div>
 <div class="drop" id="drop" hidden><div>Videoyu ya da klasörü bırak</div></div>
 <div class="settings pub" id="publish" role="dialog" aria-modal="true" aria-labelledby="pubTitle" hidden>
   <div class="settings-card pub-card">

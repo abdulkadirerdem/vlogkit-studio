@@ -30,6 +30,7 @@ from vlogkit.audio.loudness import normalize
 from vlogkit.audio.mix import AudioGraph
 from vlogkit.config import BUILD_DIR, PROJECTS_DIR, VLOGS_ROOT
 from vlogkit.export.encode import SHORTS, EncodePreset, compose
+from vlogkit.graphics import textstyle
 from vlogkit.graphics.elements import Element, emoji_notes
 from vlogkit.graphics.render import render_overlay
 from vlogkit.graphics.style import VERTICAL, Layout
@@ -65,6 +66,7 @@ class Edit(ABC):
     preset: EncodePreset = SHORTS
     layout: Layout = VERTICAL  # canvas of the graphics layer (LANDSCAPE for YouTube long videos)
     output: str = ""  # relative to VLOGS_ROOT, without extension; variants add "_<variant>"
+    text_style: textstyle.TextStyle = textstyle.DEFAULT
 
     def __init__(self, ctx: Context):
         if ctx.variant not in self.variants:
@@ -188,7 +190,10 @@ class Edit(ABC):
         self.build_base(self.base_path)
 
     def _step_overlay(self) -> None:
-        elements = self.elements()
+        if self.text_style != textstyle.DEFAULT:
+            print(f"   yazı: {textstyle.describe(self.text_style)}", flush=True)
+        with textstyle.using(self.text_style):
+            elements = self.elements()
         for note in emoji_notes(elements):
             print(f"   ! {note}", flush=True)
         render_overlay(elements, self.nframes, self.overlay_path, self.fps, self.layout.size)
@@ -261,6 +266,7 @@ def project_dir(name_or_path: str) -> Path:
 
 def load(name_or_path: str, variant: str | None = None, out: Path | None = None) -> Edit:
     pdir = project_dir(name_or_path)
+    textstyle.use(textstyle.for_project(pdir))
     spec = importlib.util.spec_from_file_location(f"vlogkit_project_{pdir.name}", pdir / "edit.py")
     mod = importlib.util.module_from_spec(spec)
     assert spec.loader
@@ -270,7 +276,9 @@ def load(name_or_path: str, variant: str | None = None, out: Path | None = None)
     cls: type[Edit] = mod.EDIT
     variant = variant or cls.variants[0]
     ctx = Context(pdir.name, variant, pdir, BUILD_DIR / pdir.name / variant, out)
-    return cls(ctx)
+    edit = cls(ctx)
+    edit.text_style = textstyle.use(textstyle.for_project(pdir, variant))
+    return edit
 
 
 def list_projects() -> list[str]:

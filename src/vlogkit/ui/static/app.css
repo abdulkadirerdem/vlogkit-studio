@@ -519,3 +519,21 @@ code, pre, kbd { font-family: var(--mono); }
 .pub-empty { display: grid; gap: 12px; justify-items: start; color: var(--dim); }
 .pub-empty .pop-btn { flex: 0 0 auto; padding: 8px 16px; }
 @media (max-width: 640px) { .pub-main { grid-template-columns: 1fr; } }
+
+/* ---------------------------------------------------------------- text style picker */
+.pop.yz { max-width: min(600px, calc(100vw - 16px)); width: 600px; }
+.yz-h { font: 500 12px var(--ui); color: var(--faint); margin: 8px 0 0; }
+.yz-stiller { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.yz-stil, .yz-font { border: 1px solid var(--line); background: var(--bg); border-radius: 8px; padding: 3px;
+  display: grid; gap: 3px; min-width: 0; }
+.yz-stil img { width: 100%; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 5px; display: block; background: #000; }
+.yz-stil span { font-size: 11.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.yz-fontlar { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.yz-font { place-items: center; min-height: 44px; }
+.yz-font img { width: 100%; height: 40px; object-fit: contain; display: block; border-radius: 5px; }
+.yz-font span { font-size: 12.5px; color: var(--dim); }
+.yz-stil:hover, .yz-font:hover { border-color: var(--faint); }
+.yz-font.warn { border-style: dashed; border-color: var(--bad); }
+.yz-stil[aria-pressed="true"], .yz-font[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.yz-add { font-size: 12.5px; color: var(--accent-text); cursor: pointer; margin-top: 2px; }
+.yz-only { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--dim); }

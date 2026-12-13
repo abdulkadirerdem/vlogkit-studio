@@ -38,6 +38,7 @@ Gerekenler:
 - Ham klasörünü izler, iyi anları bulur; Short, Reels ya da uzun video kurgular.
 - Altyazı, kanca başlığı, renk, ses seviyesi, müzik ve efekt ekler, teslimden önce kendi kurgusunu denetler.
 - Telifsiz müzik adaylarını sahnenin altında dinletir; seçimi sen yaparsın.
+- **Yazı stili:** videodaki bütün yazıların fontunu ve görünümünü (kontur, gölge, kutu, neon, manşet…) tek ayarla değiştirirsin; Türkçe harfleri çizen 10 font ailesi ve 9 hazır stil gelir, kendi fontunu da ekleyebilirsin.
 - Videonun altındaki plan şeridinden bir anı seçip yorum yazarsın, düzeltmeyi ajan yapar.
 - **Sürümler ve denemeler (isteğe bağlı):** her sohbet kartı kendi sürümünü oynatır; bir sürümden farklı senaryoları sırayla deneyip karşılaştırırsın, ana kurgu bozulmaz.
 - Her videonun yanına kullandığı müziklerin lisansını ve telif itiraz metnini koyar.
