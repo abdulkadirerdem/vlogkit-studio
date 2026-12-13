@@ -56,7 +56,7 @@ Windows'ta bugün Stüdyo ve 3B animasyon işleri çalışır. Ham çekim analiz
 
 Bitmiş videonun altındaki **Yazı stili** düğmesi, videonun kendi karesi üstünde hazır stilleri (Klasik, Kalın kontur, Kutulu, TikTok, Gölgeli, Neon, Minimal, Sarı, Manşet) ve fontları gösterir. Birini seçip **Uygula ve yeniden derlet**'e basınca bütün yazılar (altyazı, kanca başlığı, bölüm kartı) yeni stille derlenir. **Yalnız bu varyant** işaretliyse projenin diğer varyantları değişmez. Hiç seçmezsen videolar eskisi gibi görünür.
 
-- **Kendi fontun:** seçicideki **Font ekle (.ttf, .otf)** ya da dosyayı `~/yt-vlogs/vlogkit/assets/fonts/user/` klasörüne kopyala. Türkçe harflerden (ğ, İ, ş…) biri eksikse font kesik çizgiyle işaretlenir; o fontta bu harfler kutu çıkar.
+- **Kendi fontun:** seçicideki **+ Kendi fontunu ekle (.ttf / .otf)** ya da dosyayı `~/yt-vlogs/vlogkit/assets/fonts/user/` klasörüne kopyala. Türkçe harflerden (ğ, İ, ş…) biri eksikse font kesik çizgiyle işaretlenir; o fontta bu harfler kutu çıkar.
 - **Terminalden:** `uv run vlogkit yazi` fontları ve stilleri listeler, örnek sayfasını `build/yazi/` altına yazar. `uv run vlogkit yazi PROJE --stil neon --font anton` projeye kaydeder.
 - Gelen fontların hepsi SIL Open Font License ile dağıtılır; lisansları `assets/fonts/` içinde fontun yanında.
 
