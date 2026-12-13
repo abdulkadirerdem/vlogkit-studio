@@ -29,7 +29,8 @@ from vlogkit.graphics.style import (
     tr_upper,
     unsafe_zones,
 )
-from vlogkit.graphics.text import fit, put, render_line, stack
+from vlogkit.graphics.text import fit, measure, put, render_line, stack
+from vlogkit.graphics.textstyle import TextStyle, using
 
 
 def boxed(img: Image.Image, size: int, alpha: float = 0.62) -> Image.Image:
@@ -68,12 +69,11 @@ def wrap_words(
     words: Sequence[tuple[str, float]], size: int, max_w: int, max_lines: int = 3
 ) -> list[list[tuple[str, float]]]:
     """Karaoke words in lines that fit max_w (Karaoke itself never wraps or shrinks)."""
-    f = font("ExtraBold", size)
-    space = f.getlength(" ") + size * 0.1
+    space = measure(" ", size) + size * 0.1
     lines: list[list[tuple[str, float]]] = [[]]
     width = 0.0
     for w, t in words:
-        wl = f.getlength(w)
+        wl = measure(w, size)
         if lines[-1] and width + space + wl > max_w and len(lines) < max_lines:
             lines.append([])
             width = 0.0
@@ -92,7 +92,7 @@ def _karaoke(
     size = round(CAPTION_SIZE * layout.scale)
     lines = wrap_words(list(words), size, layout.max_w)
     while size > 40 and any(  # still too long in max_lines: shrink a little
-        font("ExtraBold", size).getlength(" ".join(w for w, _ in ln)) > layout.max_w for ln in lines
+        measure(" ".join(w for w, _ in ln), size) > layout.max_w for ln in lines
     ):
         size = round(size * 0.9)
         lines = wrap_words(list(words), size, layout.max_w)
@@ -134,11 +134,14 @@ def styled(
     t1: float,
     layout: Layout = VERTICAL,
     words: Sequence[tuple[str, float]] | None = None,
+    yazi: str | dict | TextStyle | None = None,
 ):
-    """One caption element in a named style (see module doc). words: karaoke word times."""
+    """One caption element in a named style (see module doc). words: karaoke word times;
+    yazi: this element's text style instead of the project's (textstyle)."""
     if style not in STYLES:
         raise ValueError(f"altyazı stili: {' | '.join(STYLES)}")
-    return STYLES[style][1](text, t0, t1, layout, words)
+    with using(yazi):
+        return STYLES[style][1](text, t0, t1, layout, words)
 
 
 class HookTitle:
@@ -156,11 +159,16 @@ class HookTitle:
         size: int | None = None,
         cy: float | None = None,
         box: float = 0.55,
+        yazi: str | dict | TextStyle | None = None,
     ):
         k = layout.scale
         size = size or round((72 if layout.landscape else 78) * k)
         self.text, self.t0, self.t1 = text, t0, t1
-        lines = [render_line(line, size, stroke=round(size * 0.06)) for line in text.split("\n")]
+        with using(yazi) as st:
+            box = 0 if st.box > 0 else box
+            lines = [
+                render_line(line, size, stroke=round(size * 0.06)) for line in text.split("\n")
+            ]
         img = fit(
             stack(lines, gap=-round(size * 0.5)),
             layout.max_w if not layout.landscape else round(layout.w * 0.7),

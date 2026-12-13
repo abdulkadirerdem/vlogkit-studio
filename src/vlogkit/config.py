@@ -6,6 +6,7 @@ machine or with a different folder layout:
     VLOGKIT_VLOGS_ROOT   folder that holds the raw footage folders (default: repo's parent, ~/yt-vlogs)
     VLOGKIT_BUILD        intermediates / work dirs (default: <repo>/build)
     VLOGKIT_LIBRARY      fetched third-party media (default: <repo>/assets/library)
+    VLOGKIT_USER_FONTS   the user's own .ttf/.otf fonts (default: <repo>/assets/fonts/user)
     VLOGKIT_FFMPEG, VLOGKIT_FFPROBE, VLOGKIT_WHISPER_CLI, VLOGKIT_WHISPER_MODEL, VLOGKIT_AUBIO,
     VLOGKIT_CLAUDE, VLOGKIT_CODEX (agent CLIs used by `vlogkit ui`)
 """
@@ -31,6 +32,7 @@ def _env_path(name: str, default: Path) -> Path:
 
 ASSETS_DIR = REPO_ROOT / "assets"
 FONTS_DIR = ASSETS_DIR / "fonts"
+USER_FONTS_DIR = _env_path("VLOGKIT_USER_FONTS", FONTS_DIR / "user")
 MANIFEST = ASSETS_DIR / "manifest.toml"
 MANIFEST_LOCAL = ASSETS_DIR / "manifest.local.toml"  # media an installed copy added itself
 

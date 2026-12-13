@@ -1148,14 +1148,17 @@ function outputs(files, turnIndex) {
       else body = el("img", { src: url, alt: base(f.path), onload: toBottom, onclick: () => openLight(url) });
       const tag = own ? el("span", { class: `ver${old ? " old" : ""}`, text: `Sürüm ${f.v}${old ? " · eski" : ""}`,
         title: old ? "Bu kartın kendi kopyası; video o günden beri yeniden derlendi" : "Bu kartın kendi kopyası" }) : null;
-      const tryBtn = own && S.versions ? el("button", { class: "rv", type: "button", text: "Buradan dene", "aria-haspopup": "true",
-        title: "Bu sürümden farklı senaryolar dene (sırayla)", onclick: (e) => openBranch(e.currentTarget, turnIndex, f) }) : null;
+      const soundBtn = f.kind === "video" && !old ? el("button", { class: "rv", type: "button", text: "Ses ekle", "aria-haspopup": "true",
+        title: "Kendi şarkını ya da konuşma kaydını bu videoya ekle", onclick: (e) => openSound(e.currentTarget, f.path) }) : null;
       const finder = el("button", { class: "rv", type: "button", text: "Finder", title: "Finder'da göster", onclick: () => reveal(own ? f.snap : f.path) });
-      if (tryBtn) finder.style.marginLeft = "12px";
+      if (soundBtn) finder.style.marginLeft = "12px";
+      const yazi = f.kind === "video" && !old ? yaziButton(f.path, () => { finder.style.marginLeft = "12px"; }) : null;
+      if (yazi && soundBtn) yazi.style.marginLeft = "12px";
       const tile = el("div", { class: `tile${f.kind === "video" ? " wide" : ""}`, title: f.path }, body,
         el("div", { class: "row" }, tag, el("a", { href: url, target: "_blank", rel: "noopener", text: base(f.path) }),
-          tryBtn, finder));
-      if (f.kind === "video") tile.append(...(old ? [] : [publishRow(f.path)]), timelineFor(body, own ? f.snap : f.path));
+          soundBtn, yazi, finder));
+      const tryRow = f.kind === "video" && (own || f.latest) ? tryRowFor(turnIndex, f) : null;
+      if (f.kind === "video") tile.append(...(old ? [] : [publishRow(f.path)]), ...(tryRow ? [tryRow] : []), timelineFor(body, own ? f.snap : f.path));
       g.append(tile);
     }
     wrap.append(g);
@@ -1167,8 +1170,72 @@ function outputs(files, turnIndex) {
   }
   return wrap;
 }
+const SOUNDS = {
+  muzik: ["Müzik", (v, n) => `Bu şarkıyı ${v} videosunun altına arka plan müziği olarak koy (vlogkit ses-ekle). Şarkı benim kendi dosyam: ${n}.`,
+    "Şarkı eklendi: istersen başlangıç ya da drop saniyesini yaz, sonra gönder"],
+  konusma: ["Konuşma kaydı", (v, n) => `Bu konuşma kaydını ${v} videosuna seslendirme olarak ekle (vlogkit ses-ekle --konusma). Kayıt benim sesim: ${n}. Sonra sese göre düzenle: `,
+    "Kayıt eklendi: sese göre ne yapılacağını yaz (altyazı, kesim...), sonra gönder"],
+};
+let soundPop = null;
+function openSound(anchor, video) {
+  if (!soundPop) { soundPop = el("div", { class: "pop", hidden: true }); document.body.append(soundPop); }
+  soundPop.replaceChildren(el("div", { class: "pop-row" }, Object.entries(SOUNDS).map(([kind, [label]]) =>
+    el("button", { class: "pop-btn", type: "button", text: label, onclick: () => { closePop(); addSound(video, kind); } }))));
+  showPop(soundPop, anchor);
+}
+function addSound(video, kind) {
+  const [, message, hint] = SOUNDS[kind];
+  const pick = el("input", { type: "file", accept: "audio/*,.mp3,.m4a,.wav", hidden: true });
+  pick.onchange = async () => {
+    const file = pick.files[0];
+    pick.remove();
+    if (!file) return;
+    try {
+      const r = await putFile(`/api/attach?name=${encodeURIComponent(file.name)}`, file, true);
+      S.att.push({ path: r.path, kind: r.kind, name: file.name });
+      saveAtts();
+      input.value = message(video, file.name);
+      autosize();
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+      toast(hint);
+    } catch (e) { toast(`${file.name}: ${e.message}`); }
+  };
+  pick.oncancel = () => pick.remove();
+  document.body.append(pick);
+  pick.click();
+}
 // Trial branches: each line becomes its own job on a copy of this version's project; the server
 // runs them one at a time, after whatever is running (renders included).
+function tryIcon() {
+  const ic = el("span", { class: "try-ic", "aria-hidden": "true" });
+  ic.innerHTML = '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="4" cy="3.5" r="1.6"/><circle cx="4" cy="12.5" r="1.6"/><circle cx="12" cy="5.5" r="1.6"/><path d="M4 5.1v5.8M12 7.1c0 3-8 2-8 3.8"/></svg>';
+  return ic;
+}
+function tryRowFor(turnIndex, f) {
+  return el("div", { class: "pub-row try-row" }, el("span", { class: "pub-lbl", text: "Dene:" }),
+    el("button", { class: "tool try", type: "button", "aria-haspopup": "true",
+      title: "Bu videodan farklı senaryolar dene: her biri ayrı bir sohbet olur ve sırayla çalışır",
+      onclick: (e) => startTry(e.currentTarget, turnIndex, f) },
+      tryIcon(), "Farklı senaryolar"),
+    el("span", { class: "try-note", text: S.versions
+      ? "Her satır bir deneme · sırayla çalışır · ana videoya dokunmaz"
+      : "İsteğe bağlı · açınca bu videodan denemeler başlatılır" }));
+}
+async function startTry(anchor, turnIndex, f) {
+  const keep = async () => {
+    if (!f.snap) {
+      try { Object.assign(f, await post(`/api/jobs/${S.job.id}/keep`, { turn: turnIndex, path: f.path })); }
+      catch (e) { return toast(e.message); }
+      f.fresh = true;
+    }
+    openBranch(anchor, turnIndex, f);
+  };
+  if (S.versions) return keep();
+  $("#versionsYes").onclick = async () => { closePop(); if (await setVersions(true, false)) keep(); };
+  $("#versionsNo").onclick = closePop;
+  showPop($("#versionsPop"), anchor);
+}
 function openBranch(anchor, turnIndex, f) {
   const pop = $("#branchPop"), box = $("#branchText");
   const max = S.maxScenarios || 5;
@@ -1185,6 +1252,7 @@ function openBranch(anchor, turnIndex, f) {
       closePop();
       toast(`${r.ids.length} deneme sıraya eklendi`);
       refreshJobs().catch(() => {});
+      if (f.fresh) openJob(S.job.id);
     } catch (e) { toast(e.message); }
   };
   showPop(pop, anchor);
@@ -1198,13 +1266,14 @@ $("#versionsOn").onchange = (e) => {
   $("#versionsNo").onclick = closePop;
   showPop($("#versionsPop"), cb);
 };
-async function setVersions(on) {
+async function setVersions(on, reopen = true) {
   try {
     const r = await post("/api/settings", { versions: on });
     S.versions = !!r.versions; $("#versionsOn").checked = S.versions;
     toast(S.versions ? "Sürümler açık: yeni derlemeler saklanır" : "Sürümler kapalı");
-    if (S.job) openJob(S.job.id);
-  } catch (err) { toast(err.message); }
+    if (S.job && reopen) openJob(S.job.id);
+    return S.versions === on;
+  } catch (err) { toast(err.message); return false; }
 }
 
 /* ------------------------------------------------------------------ publishing (Shorts, Reels, TikTok) */
@@ -1601,13 +1670,14 @@ addEventListener("drop", async (e) => {
 // found on disk by name + size (or copied). On the home screen the first video is the job's source.
 const IMAGE_RE = /\.(png|jpe?g|gif|webp|heic|heif|tiff?)$/i;
 const DOC_RE = /\.(pdf|txt|md|srt|json|csv)$/i;
+const AUDIO_RE = /\.(mp3|m4a|wav)$/i;
 const attKey = () => `att:${draftKey()}`;
 function loadAtts() { S.att = saved.get(attKey(), []); renderAtts(); }
 function saveAtts() { saved.set(attKey(), S.att); renderAtts(); }
 function renderAtts() {
   const box = $("#atts");
   box.replaceChildren(...(S.att || []).map((a, i) => el("div", { class: `att ${a.kind}`, title: a.path },
-    a.kind === "image" ? el("img", { src: media(a.path), alt: "" }) : el("span", { class: "ic", text: a.kind === "video" ? "▶" : "≡" }),
+    a.kind === "image" ? el("img", { src: media(a.path), alt: "" }) : el("span", { class: "ic", text: { video: "▶", audio: "♪" }[a.kind] || "≡" }),
     el("span", { class: "nm", text: a.name }),
     el("button", { class: "x", type: "button", title: "Kaldır", text: "✕",
       onclick: () => { S.att.splice(i, 1); saveAtts(); } }))));
@@ -1624,10 +1694,10 @@ async function addFiles(files) {
         }
         if (!S.job && !S.video) { await setVideo(path); continue; }  // the new job's source video
         S.att.push({ path, kind: "video", name: file.name });
-      } else if (IMAGE_RE.test(file.name) || DOC_RE.test(file.name)) {
+      } else if (IMAGE_RE.test(file.name) || DOC_RE.test(file.name) || AUDIO_RE.test(file.name)) {
         const r = await putFile(`/api/attach?name=${encodeURIComponent(file.name)}`, file, true);
         S.att.push({ path: r.path, kind: r.kind, name: file.name });
-      } else { toast(`${file.name}: görsel, video ya da belge ekle`); continue; }
+      } else { toast(`${file.name}: görsel, video, belge ya da şarkı ekle`); continue; }
       saveAtts();
     } catch (err) { toast(`${file.name}: ${err.message}`); }
   }
@@ -1916,6 +1986,71 @@ for (const b of document.querySelectorAll(".u-acts button")) b.onclick = async (
           el("small", { text: `Projelerin ve iş geçmişin: ${r.backup}` })));
       } })));
 };
+
+let yaziOpened = 0;
+const yaziUrl = (q) => `/api/yazi/img?${new URLSearchParams({ ...q, t: yaziOpened, token: TOKEN })}`;
+function yaziButton(path, onShow) {
+  const btn = el("button", { class: "rv", type: "button", text: "Yazı stili", hidden: true, "aria-haspopup": "true",
+    title: "Videodaki bütün yazıların fontunu ve stilini değiştir" });
+  api(`/api/yazi?video=${encodeURIComponent(path)}`).then((info) => {
+    if (!info.project) return;
+    btn.hidden = false; onShow();
+    btn.onclick = (e) => openYazi(e.currentTarget, path, info);
+  }).catch(() => {});
+  return btn;
+}
+function openYazi(anchor, path, info) {
+  const pop = $("#yaziPop"), pick = { stil: info.stil, font: info.font };
+  yaziOpened = Date.now();
+  $("#yaziTitle").textContent = `Yazı stili · ${info.project}`;
+  $("#yaziNow").textContent = `Şu an: ${info.label}. Seçim videonun bütün yazılarına (altyazı, başlık, kart) uygulanır.`;
+  const stilBox = $("#yaziStiller"), fontBox = $("#yaziFontlar");
+  const mark = () => {
+    for (const b of stilBox.children) b.setAttribute("aria-pressed", String(b.dataset.id === pick.stil));
+    for (const b of fontBox.children) b.setAttribute("aria-pressed", String(b.dataset.id === pick.font));
+  };
+  const drawStiller = () => stilBox.replaceChildren(...info.presets.map((p) => el("button", {
+    class: "yz-stil", type: "button", "data-id": p.id, title: p.desc, onclick: () => { pick.stil = p.id; mark(); } },
+    el("img", { src: yaziUrl({ kind: "stil", stil: p.id, font: pick.font, video: path }), alt: p.name, loading: "lazy" }),
+    el("span", { text: p.name }))));
+  const fontBtn = (id, label, img, missing) => el("button", { class: `yz-font${missing ? " warn" : ""}`, type: "button", "data-id": id,
+    title: missing ? `${label} · Türkçe harf eksik: ${missing}` : label, onclick: () => { pick.font = id; drawStiller(); mark(); } },
+    img ? el("img", { src: yaziUrl({ kind: "font", font: id }), alt: label, loading: "lazy" }) : el("span", { text: label }));
+  const drawFonts = () => fontBox.replaceChildren(fontBtn("", "Stilin kendi fontu", false),
+    ...info.fonts.map((f) => fontBtn(f.id, `${f.name}: ${f.kind}`, true, f.missing)));
+  drawStiller(); drawFonts(); mark();
+  const only = $("#yaziOnly");
+  only.checked = false;
+  $("#yaziOnlyRow").hidden = !info.variant;
+  $("#yaziOnlyText").textContent = `Yalnız bu varyant (${info.variant || ""})`;
+  $("#yaziFile").value = "";
+  $("#yaziFile").onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const r = await fetch(`/api/yazi/font?name=${encodeURIComponent(file.name)}`, { method: "PUT",
+        headers: { "X-Vlogkit-Token": TOKEN }, body: file });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || r.statusText);
+      info = await api(`/api/yazi?video=${encodeURIComponent(path)}`);
+      pick.font = d.id; drawFonts(); drawStiller(); mark();
+      toast(d.missing ? `Eklendi; Türkçe harf eksik: ${d.missing}` : `Eklendi: ${d.name}`);
+    } catch (err) { toast(err.message); }
+  };
+  $("#yaziNo").onclick = closePop;
+  $("#yaziYes").onclick = async () => {
+    try {
+      const r = await post("/api/yazi", { video: path, font: pick.font, stil: pick.stil, variant_only: only.checked });
+      closePop();
+      if (!S.job) return toast(`Kaydedildi: ${r.label}`);
+      const s = await post(`/api/jobs/${S.job.id}/send`, { prompt: r.prompt });
+      if (s.queued) toast(`${r.label}: Claude bu adımdan sonra yeniden derleyecek`);
+      else { toast(`${r.label}: yeniden derleniyor`); S.job.status = "running"; syncControls(); stream(S.job.id); }
+      refreshJobs();
+    } catch (e) { toast(e.message); }
+  };
+  showPop(pop, anchor);
+}
 
 async function boot() {
   renderTypes(); setType("auto");

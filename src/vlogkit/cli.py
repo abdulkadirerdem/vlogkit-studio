@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import shutil
 from pathlib import Path
 from typing import Annotated
@@ -662,6 +663,91 @@ def captions(
 
 
 @app.command()
+def yazi(
+    project: Annotated[
+        str | None, typer.Argument(help="Proje: yazı ayarını göster ya da değiştir")
+    ] = None,
+    font: Annotated[str | None, typer.Option(help="Font (liste: vlogkit yazi)")] = None,
+    stil: Annotated[str | None, typer.Option(help="Yazı stili (liste: vlogkit yazi)")] = None,
+    variant: Annotated[
+        str | None, typer.Option("--variant", "-v", help="Yalnız bu varyant için değiştir")
+    ] = None,
+    video: Annotated[Path | None, typer.Option(help="Önizlemenin arka planı için video")] = None,
+    at: Annotated[float, typer.Option("--at", "-t", help="Arka plan karesi (sn)")] = 1.0,
+    text: Annotated[
+        str | None, typer.Option(help="Örnek yazı; \\n satır, \\[köşeli parantez] vurgu")
+    ] = None,
+    ekle: Annotated[
+        Path | None, typer.Option(help="Kendi .ttf/.otf fontunu ekle (kendi fontların klasörüne)")
+    ] = None,
+) -> None:
+    """Fontlar ve yazı stilleri: listeyi yaz, Türkçe örnek yazılı önizleme sayfalarını üret.
+    Projeyle `--font` / `--stil`: projenin yazi.json'unu değiştirir, videonun bütün yazıları
+    (altyazı, başlık, kart) o fontla ve stille çizilir."""
+    from PIL import Image
+
+    from vlogkit.config import USER_FONTS_DIR
+    from vlogkit.graphics import textstyle as ts
+
+    if ekle:
+        fam, missing = ts.add_user_font(ekle.expanduser())
+        typer.echo(f"✅ {fam.id}: {fam.folder / fam.files['Regular']}")
+        if missing:
+            typer.echo(f"! Türkçe harf eksik: {missing} (bu harfler kutu olarak çıkar)")
+        raise typer.Exit()
+    spec: dict = {}
+    if project:
+        from vlogkit.project import project_dir
+
+        pdir = project_dir(project)
+        if font or stil:
+            ts.write_setting(pdir, font, stil, variant)
+            typer.echo(f"✅ {ts.setting_path(pdir)}")
+            v = f" -v {variant}" if variant else ""
+            typer.echo(
+                f"   yeniden derle: uv run vlogkit build {pdir.name}{v} -s overlay -s compose"
+            )
+        spec = ts.for_project(pdir, variant)
+        typer.echo(
+            f"{pdir.name}: {ts.describe(ts.resolve(spec))}  {json.dumps(spec, ensure_ascii=False)}"
+        )
+    elif font or stil:
+        spec = {"font": font, "stil": stil}
+    chosen = ts.resolve(spec)
+    typer.echo("\nFontlar:")
+    for fid, fam in ts.families().items():
+        missing = ts.missing_glyphs(fam)
+        mark = "*" if fid == chosen.font else " "
+        warn = f"  ! Türkçe eksik: {missing}" if missing else ""
+        typer.echo(f" {mark} {fid:<12} {fam.name:<18} {fam.kind}{warn}")
+    typer.echo(f"   kendi fontların: {USER_FONTS_DIR}")
+    typer.echo("\nStiller:")
+    for pid, pre in ts.PRESETS.items():
+        mark = "*" if spec.get("stil") and ts.preset_id(spec["stil"]) == pid else " "
+        typer.echo(f" {mark} {pid:<13} {pre.desc}")
+    bg = None
+    if video:
+        from vlogkit.ff import extract_frame
+
+        frame = BUILD_DIR / "yazi" / f"_{video.stem}_{at:g}.png"
+        frame.parent.mkdir(parents=True, exist_ok=True)
+        extract_frame(video, at, frame)
+        bg = Image.open(frame)
+    sample = text.replace("\\n", "\n") if text else ts.SAMPLE
+    out = BUILD_DIR / "yazi" / (f"yazi_{Path(project).name}" if project else "yazi")
+    fid = chosen.font if spec.get("font") else None
+    pages = ts.sheet(out.with_suffix(".jpg"), fid, sample, bg, spec.get("stil"))
+    if spec:
+        pick = out.with_name(out.name + "_secim.jpg")
+        ts.frame(spec, sample, background=bg).resize((540, 960), Image.LANCZOS).save(
+            pick, quality=90
+        )
+        pages.append(pick)
+    for page in pages:
+        typer.echo(f"-> {page}")
+
+
+@app.command()
 def beats(song: Path) -> None:
     """Şarkının yapısı: BPM, ölçü başları, ölçü başına enerji, drop'lar (ritme göre kurgu için)."""
     import json
@@ -716,6 +802,128 @@ def music(
         )
     typer.echo("\nSon mesaja ekle (kullanıcı dinleyip seçer):\n")
     typer.echo(a.block())
+
+
+@app.command("ses-ekle")
+def ses_ekle(
+    video: Annotated[Path, typer.Argument(help="Bitmiş video")],
+    audio: Annotated[
+        Path, typer.Argument(help="Kullanıcının kendi şarkısı ya da konuşma kaydı (mp3, m4a, wav)")
+    ],
+    konusma: Annotated[
+        bool,
+        typer.Option(
+            "--konusma", help="Ses konuşma kaydı (seslendirme): videonun ana sesi olur, müzik değil"
+        ),
+    ] = False,
+    start: Annotated[
+        str | None, typer.Option("--start", "-s", help="Seste başlangıç: 42, 0:42 ya da 1:02.5")
+    ] = None,
+    at: Annotated[
+        str | None, typer.Option(help="--konusma ile: kayıt videonun bu saniyesinde başlasın")
+    ] = None,
+    drop_at: Annotated[
+        str | None, typer.Option(help="Şarkının drop'u videonun bu saniyesine gelsin (ör. 16.5)")
+    ] = None,
+    drop: Annotated[
+        str | None,
+        typer.Option(help="--drop-at ile: drop'un şarkıdaki saniyesi (yoksa vuruş analizi bulur)"),
+    ] = None,
+    level: Annotated[
+        float,
+        typer.Option(
+            help="Arkadaki katman (LUFS): müzikte şarkı, --konusma'da videonun kendi sesi; "
+            "-16 belirgin, -24 hafif"
+        ),
+    ] = -20.0,
+    duck: Annotated[
+        float, typer.Option(help="Konuşmanın altında arkadaki katman bu kadar dB kısılır (0: yok)")
+    ] = -10.0,
+    sound: Annotated[
+        bool, typer.Option(help="Videonun kendi sesi kalsın (atmak için --no-sound)")
+    ] = True,
+    out: Annotated[
+        Path | None, typer.Option(help="Varsayılan: <video>_muzikli.mp4 ya da <video>_sesli.mp4")
+    ] = None,
+) -> None:
+    """Kendi şarkını ya da konuşma kaydını bitmiş videoya ekle (yeni dosya, görüntü kopyalanır)."""
+    from vlogkit.audio import bed
+
+    try:
+        if konusma:
+            if drop_at or drop:
+                raise ValueError("--drop-at / --drop yalnız müzikte: konuşmada --at kullan")
+            v = bed.narrate(
+                video,
+                audio,
+                out,
+                start=bed.seconds(start),
+                at=bed.seconds(at),
+                level=level,
+                duck=duck,
+                sound=sound,
+            )
+        else:
+            if at:
+                raise ValueError("--at konuşma kaydı için (--konusma); şarkıda --drop-at ya da -s")
+            b = bed.lay(
+                video,
+                audio,
+                out,
+                start=bed.seconds(start),
+                drop_at=bed.seconds(drop_at),
+                drop=bed.seconds(drop),
+                level=level,
+                duck=duck,
+                sound=sound,
+            )
+    except (ValueError, FileNotFoundError) as e:
+        raise typer.BadParameter(str(e)) from e
+    if konusma:
+        m, s = divmod(v.start, 60)
+        typer.echo(
+            f"konuşma: {v.voice.name} {int(m)}:{s:04.1f}'dan, videonun {v.at:g}. saniyesinde"
+        )
+        if v.cut > 0.05:
+            typer.echo(f"⚠️ kaydın son {v.cut:.1f} sn'si videoya sığmadı ve kesildi: görüntüyü sese "
+                       "göre uzatmak için projede kurgula (CLAUDE.md 'Kendi konuşma kaydı')")  # fmt: skip
+        if v.alone:
+            typer.echo(
+                "ses: konuşma tek ses" + (" (videonun kendi sesi atıldı)" if not sound else "")
+            )
+        else:
+            typer.echo(f"ses: videonun sesi {level:g} LUFS'ta arkada, konuşmanın altında "
+                       f"{duck:g} dB kısıldı ({v.ducked} bölüm)")  # fmt: skip
+        typer.echo(f"{_ok(abs(v.loudness.integrated - bed.TARGET) <= 1 and v.loudness.true_peak <= -1.0)} "
+                   f"{v.loudness}, {v.duration:.2f} sn (görüntü kopyalandı)")  # fmt: skip
+        typer.echo(f"-> {v.video}")
+        if v.license:
+            typer.echo(f"-> {v.license}")
+        typer.echo(f"sonra: transcribe {v.video} --words (altyazı, kelime kesimi, sese göre kurgu)")
+        return
+    m, s = divmod(max(0.0, b.start), 60)
+    line = f"müzik: {b.song.name} {int(m)}:{s:04.1f}'dan"
+    if b.start < 0:
+        line = f"müzik: {b.song.name} baştan, videonun {-b.start:.2f}. saniyesinde giriyor"
+    if b.plays > 1:
+        line += f", {b.plays} kez döngü"
+    if b.drop_at is not None:
+        line += f"; drop (şarkıda {b.drop:.2f} sn) videonun {b.drop_at:g}. saniyesinde"
+    typer.echo(line)
+    if b.start < 0:
+        typer.echo(f"⚠️ ilk {-b.start:.2f} sn müziksiz: drop'u daha geç bir saniyeye al ya da "
+                   "şarkının sonraki drop'unu --drop ile ver")  # fmt: skip
+    if b.alone:
+        typer.echo(f"ses: müzik tek ses (videonun kendi sesi {'atıldı' if not sound else 'yok'})")
+    elif b.ducked:
+        typer.echo(f"ses: videonun sesi korundu; müzik {level:g} LUFS yatak, {b.ducked} {b.speech_from} "
+                   f"bölümünde {duck:g} dB kısıldı")  # fmt: skip
+    else:
+        typer.echo(f"ses: videonun sesi korundu; müzik {level:g} LUFS yatak (konuşma yok)")
+    ok = abs(b.loudness.integrated - bed.TARGET) <= 1 and b.loudness.true_peak <= -1.0
+    typer.echo(f"{_ok(ok)} {b.loudness}, {b.duration:.2f} sn (görüntü kopyalandı)")
+    typer.echo(f"-> {b.video}")
+    typer.echo(f"-> {b.license}")
 
 
 @app.command()

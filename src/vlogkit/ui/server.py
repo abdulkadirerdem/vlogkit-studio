@@ -27,7 +27,7 @@ from urllib.parse import parse_qs, quote, urlparse
 
 from vlogkit import __version__, disk, prompts
 from vlogkit.config import BUILD_DIR, RELEASE, REPO_ROOT, VLOGS_ROOT, tools
-from vlogkit.ui import codex, history, notify, versions
+from vlogkit.ui import codex, history, notify, versions, yazi
 from vlogkit.ui.runner import (
     DEFAULT_EFFORT,
     DEFAULT_MODEL,
@@ -47,6 +47,7 @@ UPLOAD_DIR = VLOGS_ROOT / "studyo-eklenen"  # dropped files that were not found 
 ATTACH_DIR = BUILD_DIR / "ui" / "attachments"  # images pasted / dropped into a message
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".heic", ".heif", ".tif", ".tiff"}
 DOC_EXT = {".pdf", ".txt", ".md", ".srt", ".json", ".csv"}
+AUDIO_EXT = {".mp3", ".m4a", ".wav"}
 # where a dropped file is looked for (browsers never reveal its path), with the search depth
 DROP_ROOTS = (
     (VLOGS_ROOT, 4),
@@ -726,13 +727,27 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                     from dataclasses import asdict
 
                     data = asdict(store.jobs[jid])
+                    newest: dict[str, dict] = {}
                     for e in data["events"]:
                         if e.get("kind") == "outputs":
                             for f in e["files"]:
                                 if f.get("snap"):
                                     f["current"] = versions.current(f)
                                     f["kept"] = Path(f["snap"]).is_file()
+                                if f.get("kind") == "video":
+                                    newest[f["path"]] = f
+                    for f in newest.values():
+                        if not f.get("snap"):
+                            f["latest"] = Path(f["path"]).is_file()
                     return self._json(data)
+                case ("POST", ["jobs", jid, "keep"]):
+                    b = self._body()
+                    f = store.keep_version(
+                        store.jobs[jid], int(b.get("turn", -1)), str(b.get("path") or "")
+                    )
+                    return self._json(
+                        {k: f[k] for k in ("v", "snap", "stamp", "project", "variant") if k in f}
+                    )
                 case ("POST", ["jobs", jid, "branch"]):
                     app.not_upgrading()
                     b = self._body()
@@ -805,7 +820,31 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                     return self._json({"freed": freed, **self._disk()})
                 case ("GET", ["jobs", jid, "events"]):
                     return self._events(store.jobs[jid], int((q.get("after") or ["0"])[0]))
+                case ("GET", ["yazi"]) | ("GET", ["yazi", "img"]) | ("POST", ["yazi"]):
+                    return self._yazi(method, parts[1:], q)
+                case ("PUT", ["yazi", "font"]):
+                    n = int(self.headers.get("Content-Length") or 0)
+                    if n > yazi.MAX_FONT_BYTES:
+                        raise ValueError("font dosyası çok büyük")
+                    data = self.rfile.read(n)
+                    return self._json(yazi.add_font((q.get("name") or [""])[0], data))
             self._error(HTTPStatus.NOT_FOUND, "api yok")
+
+        def _yazi(self, method: str, rest: list[str], q: dict) -> None:
+            """The "Yazı stili" picker (ui/yazi.py)."""
+            if method == "POST":
+                b = self._body()
+                video = self._video(Path(str(b.get("video", ""))).expanduser())
+                font, stil = str(b.get("font") or ""), str(b.get("stil") or "")
+                return self._json(yazi.apply(video, font, stil, bool(b.get("variant_only"))))
+            raw = (q.get("video") or [""])[0]
+            video = self._video(Path(raw).expanduser()) if raw else None
+            if not rest:
+                if video is None:
+                    raise ValueError("video gerekli")
+                return self._json(yazi.info(video))
+            arg = {k: (q.get(k) or [""])[0] for k in ("kind", "font", "stil")}
+            return self._media(yazi.preview(arg["kind"], arg["font"], arg["stil"], video))
 
         def _disk(self) -> dict:
             """Free space and what the cleanup would free (the setting's days, else 7)."""
@@ -903,11 +942,12 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
             return out
 
         def _attach(self, q: dict) -> dict:
-            """Store an image/document sent with a message; HEIC becomes JPEG (agents read it)."""
+            """Store an image/document/song sent with a message; HEIC becomes JPEG (agents read
+            it). A song keeps its own name: the license note of the video it goes under shows it."""
             name = Path((q.get("name") or [""])[0]).name
             ext = Path(name).suffix.lower()
-            if not name or ext not in IMAGE_EXT | DOC_EXT:
-                raise ValueError("desteklenmeyen dosya: görsel ya da belge ekle")
+            if not name or ext not in IMAGE_EXT | DOC_EXT | AUDIO_EXT:
+                raise ValueError("desteklenmeyen dosya: görsel, belge ya da şarkı ekle")
             left = int(self.headers.get("Content-Length") or 0)
             if left > 200 * 1024 * 1024:
                 raise ValueError("dosya çok büyük (en fazla 200 MB)")
@@ -915,6 +955,9 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
             folder.mkdir(parents=True, exist_ok=True)
             safe = "".join(c if c.isalnum() or c in "._-" else "_" for c in Path(name).stem)[:60]
             dest = folder / f"{secrets.token_hex(4)}-{safe}{ext}"
+            if ext in AUDIO_EXT:
+                dest = folder / secrets.token_hex(4) / f"{safe}{ext}"
+                dest.parent.mkdir()
             with dest.open("wb") as f:
                 while left > 0:
                     chunk = self.rfile.read(min(1 << 20, left))
@@ -935,6 +978,7 @@ def make_handler(app: App) -> type[BaseHTTPRequestHandler]:
                     dest.unlink(missing_ok=True)
                     dest = jpg
             kind = "image" if dest.suffix.lower() in IMAGE_EXT else "text"
+            kind = "audio" if ext in AUDIO_EXT else kind
             return {"path": str(dest), "name": name, "kind": kind}
 
         def _files(self, b: dict) -> list[str]:
