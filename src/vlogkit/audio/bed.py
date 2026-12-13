@@ -34,25 +34,25 @@ from vlogkit.audio.mix import AudioGraph
 from vlogkit.export import licenses
 from vlogkit.ff import MediaInfo, PathLike, ffmpeg, probe
 
-TARGET = -14.0  # delivery loudness (`vlogkit check`)
-SILENT = -60.0  # integrated LUFS below this: the video's sound track is empty
+TARGET = -14.0
+SILENT = -60.0
 FADE_IN = 1.0
 FADE_OUT = 2.0
-LOOP_FADE = 2.0  # crossfade where the song starts over
-MIN_SONG = 4.0  # s of song left after the start: less is not a bed
+LOOP_FADE = 2.0
+MIN_SONG = 4.0
 
 
 @dataclass(frozen=True)
 class Bed:
-    video: Path  # the new file
+    video: Path
     song: Path
-    start: float  # second of the song at the video's start (negative: the music enters later)
-    plays: int  # times the song runs (2+: looped)
-    drop: float | None  # the song's drop and the video second it lands on
+    start: float
+    plays: int
+    drop: float | None
     drop_at: float | None
-    alone: bool  # the music is the whole soundtrack
-    ducked: int  # speech stretches the music ducks under
-    speech_from: str  # "konuşma" (whisper) | "ses" (audible stretches) | ""
+    alone: bool
+    ducked: int
+    speech_from: str
     loudness: Loudness
     duration: float
     license: Path | None
@@ -60,13 +60,13 @@ class Bed:
 
 @dataclass(frozen=True)
 class Voiceover:
-    video: Path  # the new file
+    video: Path
     voice: Path
-    start: float  # second of the recording the video hears first
-    at: float  # second of the video where the voice starts
-    cut: float  # s of the recording past the video's end (not in the new file)
-    alone: bool  # the voice is the whole soundtrack
-    ducked: int  # voice stretches the video's own sound ducks under
+    start: float
+    at: float
+    cut: float
+    alone: bool
+    ducked: int
     loudness: Loudness
     duration: float
     license: Path | None

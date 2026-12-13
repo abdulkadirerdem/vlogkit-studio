@@ -345,7 +345,6 @@ def using(spec: str | dict | TextStyle | None) -> Iterator[TextStyle]:
         _current.pop()
 
 
-# --------------------------------------------------------------------------- project setting
 def setting_path(project_dir: Path) -> Path:
     return Path(project_dir) / SETTING_FILE
 
@@ -400,7 +399,6 @@ def describe(style: TextStyle) -> str:
     return f"{style.family.name} · {name}"
 
 
-# --------------------------------------------------------------------------- checks
 def missing_glyphs(fam: Family, chars: str = TURKISH) -> str:
     """The characters the family draws as an empty box (.notdef), e.g. Turkish ğ ş İ."""
     f = family_font(fam, "ExtraBold", 64)
@@ -443,7 +441,6 @@ def add_user_font(src: Path, data: bytes | None = None) -> tuple[Family, str]:
     return fam, missing_glyphs(fam)
 
 
-# --------------------------------------------------------------------------- previews
 SAMPLE = "Göle [5 saat] kaldı\nIşık, iğne, ŞÖÇÜĞİ"
 
 
@@ -451,7 +448,7 @@ def _bg(size: tuple[int, int], background: Image.Image | None) -> Image.Image:
     if background is not None:
         return background.convert("RGBA").resize(size)
     h = size[1]
-    top, bottom = (64, 92, 120), (148, 120, 96)  # sky to warm ground: both light and dark parts
+    top, bottom = (64, 92, 120), (148, 120, 96)
     grad = Image.new("RGBA", (1, h))
     for y in range(h):
         k = y / (h - 1)

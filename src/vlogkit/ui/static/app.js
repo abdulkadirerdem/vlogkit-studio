@@ -1987,7 +1987,6 @@ for (const b of document.querySelectorAll(".u-acts button")) b.onclick = async (
       } })));
 };
 
-/* ------------------------------------------------------------------ text style of a video */
 let yaziOpened = 0;
 const yaziUrl = (q) => `/api/yazi/img?${new URLSearchParams({ ...q, t: yaziOpened, token: TOKEN })}`;
 function yaziButton(path, onShow) {

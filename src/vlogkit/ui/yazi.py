@@ -13,7 +13,7 @@ from vlogkit.graphics import textstyle as ts
 
 PREVIEW_DIR = BUILD_DIR / "ui" / "yazi"
 MAX_FONT_BYTES = 40 << 20
-_lock = threading.Lock()  # the text style is process-wide: one preview is drawn at a time
+_lock = threading.Lock()
 
 
 def project_of(video: Path) -> tuple[Path, str] | None:

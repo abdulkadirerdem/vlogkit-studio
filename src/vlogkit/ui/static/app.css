@@ -527,7 +527,6 @@ code, pre, kbd { font-family: var(--mono); }
 .try-ic { color: var(--accent-text); display: inline-flex; }
 .try-note { color: var(--faint); font-size: 12px; }
 
-/* ---------------------------------------------------------------- text style picker */
 .pop.yz { max-width: min(600px, calc(100vw - 16px)); width: 600px; }
 .yz-h { font: 500 12px var(--ui); color: var(--faint); margin: 8px 0 0; }
 .yz-stiller { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }

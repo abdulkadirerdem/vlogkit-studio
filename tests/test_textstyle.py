@@ -52,7 +52,7 @@ def same(a: Image.Image, b: Image.Image) -> bool:
 def test_default_is_the_house_look():
     assert ts.resolve(None) == ts.DEFAULT == ts.PRESETS["klasik"].style == ts.TextStyle()
     assert ts.current() == ts.DEFAULT
-    assert ts.DEFAULT.font_for("ExtraBold", 84) is font("ExtraBold", 84)  # the same Montserrat
+    assert ts.DEFAULT.font_for("ExtraBold", 84) is font("ExtraBold", 84)
     plain = render_line("Göle [5 saat] kaldı", 84)
     with ts.using("klasik"):
         assert same(render_line("Göle [5 saat] kaldı", 84), plain)
